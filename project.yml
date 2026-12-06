@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "5"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -25,6 +25,7 @@ targets:
     sources: [iOS]
     dependencies:
       - package: SirisKit
+      - sdk: HealthKit.framework
       - target: SirisGymWatch
         embed: true
         codeSign: true
@@ -39,7 +40,15 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "SirisOS reads your activity, rings, heart rate, sleep, body measurements and workouts from Apple Health and sends them to your own SirisOS server, for readiness, training and SirisAI."
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "SirisOS doesn't write to Apple Health from the iPhone; SirisGym on the Watch saves its workouts."
         TARGETED_DEVICE_FAMILY: "1"
+    entitlements:
+      path: iOS/SirisOS.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
   SirisGymWatch:
     type: application
     platform: watchOS

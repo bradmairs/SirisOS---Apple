@@ -24,6 +24,7 @@ struct SettingsView: View {
             if let compatibility = model.compatibility {
                 Section { Text(compatibility).foregroundStyle(.orange) }
             }
+            HealthSection()
             Section {
                 Button("Unpair this iPhone", role: .destructive) { confirming = true }
             } footer: {
@@ -39,6 +40,34 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .confirmationDialog("Unpair this iPhone?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Unpair", role: .destructive) { Task { await model.forget() } }
+        }
+    }
+}
+
+/// Apple Health and Fitness to SirisOS (0.3.0).
+struct HealthSection: View {
+    @ObservedObject var health = HealthSync.shared
+
+    var body: some View {
+        Section {
+            if !HealthSync.available {
+                Text("Apple Health isn't on this device.")
+            } else if health.connected {
+                if let last = health.lastSynced {
+                    LabeledContent("Last sent", value: last.formatted(date: .abbreviated, time: .shortened))
+                }
+                if let result = health.lastResult { Text(result).font(.footnote).foregroundStyle(.secondary) }
+                Button(health.syncing ? "Sending…" : "Send now") { Task { await health.sync(force: true) } }
+                    .disabled(health.syncing)
+                Button("Choose what SirisOS reads") { Task { await health.connect() } }
+                Button("Stop sending", role: .destructive) { health.disconnect() }
+            } else {
+                Button("Connect Apple Health") { Task { await health.connect() } }
+            }
+        } header: {
+            Text("Apple Health and Fitness")
+        } footer: {
+            Text("Steps, rings, heart rate, HRV, sleep, weight and workouts go to your SirisOS when you open the app and in the background, for readiness, training and SirisAI. Change what it can read in Settings → Health → Data Access & Devices → SirisOS.")
         }
     }
 }

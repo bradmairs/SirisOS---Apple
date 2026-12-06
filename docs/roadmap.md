@@ -10,14 +10,16 @@
 - [x] First build on the Mac and on Brad's iPhone (0.1.1)
 - [x] The whole of SirisOS in the app: the web app in a web view, signed in by the device (0.2.0, SirisOS 12.23)
 - [ ] Xcode Cloud workflow to TestFlight (needs the paid Apple Developer Program)
-- [ ] iPhone: Apple Health read natively and synced to SirisOS in the background
-- [ ] iPhone: Siri and Shortcuts (App Intents): add a task, log a habit, today's brief
+- [x] iPhone: Apple Health and Fitness read natively and synced to SirisOS in the background (0.3.0, SirisOS 12.24)
+- [x] iPhone: Siri and Shortcuts: send Health, open SirisGym (0.3.0)
+- [ ] iPhone: more Siri and Shortcuts (App Intents): add a task, log a habit, today's brief
 - [x] App icons (0.1.2)
 - [ ] Watch: warm-up sets, supersets, swaps and the exercise's cues; "how many more could you have done?"
 - [ ] Watch: recover a workout after the app is killed (HealthKit workout recovery)
 - [ ] Watch: an empty workout (pick exercises on the Watch)
 - [ ] Watch: complications and a Smart Stack widget (next workout, rest left)
 - [ ] iPhone: after a workout, the summary, records and how it felt
+- [ ] iPhone: State of Mind (iOS 18) and workout routes to SirisTrails, from Health
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget), Live Activity for the rest timer
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief
 - [ ] Offline: a local copy of tasks, habits and the gym history (see [offline.md](offline.md))

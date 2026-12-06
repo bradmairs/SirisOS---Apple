@@ -127,6 +127,12 @@ public actor APIClient {
         return WebSession(token: token?.value ?? value, user: username ?? "")
     }
 
+    /// Apple Health and Fitness, in Health Auto Export's JSON (SirisOS 12.24), for SirisAI. Big: two minutes to answer.
+    public func importHealth(_ export: HealthExport, timeZone: TimeZone = .current) async throws -> HealthImportResult {
+        let data = try await request("POST", "/api/v1/health/import/app", body: export.json(timeZone: timeZone), timeout: 120)
+        return (try? Self.decoder.decode(HealthImportResult.self, from: data)) ?? HealthImportResult(ok: true, days: nil, ignored: nil)
+    }
+
     /// Forget the pairing on this device (SirisOS still lists it until it's unpaired there).
     public func forget() {
         store.clear()
@@ -143,13 +149,13 @@ public actor APIClient {
         try Self.decoder.decode(T.self, from: await request("POST", path, body: Self.encoder.encode(body)))
     }
 
-    func request(_ method: String, _ path: String, body: Data?) async throws -> Data {
+    func request(_ method: String, _ path: String, body: Data?, timeout: TimeInterval = 20) async throws -> Data {
         guard let credentials = store.load() else { throw APIError.notPaired }
         do {
-            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials))
+            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials), timeout: timeout)
         } catch APIError.server(401, _) {
             token = nil
-            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials))
+            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials), timeout: timeout)
         }
     }
 
@@ -168,9 +174,10 @@ public actor APIClient {
         }
     }
 
-    private func raw(_ server: URL, _ method: String, _ path: String, body: Data?, bearer: String?) async throws -> Data {
+    private func raw(_ server: URL, _ method: String, _ path: String, body: Data?, bearer: String?,
+                     timeout: TimeInterval = 20) async throws -> Data {
         guard let url = URL(string: server.absoluteString + path) else { throw APIError.offline("bad address") }
-        var req = URLRequest(url: url, timeoutInterval: 20)
+        var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {

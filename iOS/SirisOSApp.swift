@@ -35,6 +35,12 @@ enum QuickAction {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// HealthKit can launch the app in the background with new data: listen straight away (0.3.0).
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        MainActor.assumeIsolated { HealthSync.shared.startObserving() }
+        return true
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if let item = options.shortcutItem { MainActor.assumeIsolated { QuickAction.pending = item.type } }
@@ -89,11 +95,12 @@ final class AppModel: ObservableObject {
         await syncWatch()
     }
 
-    /// Back in the app: send anything waiting, and give the Watch today's plan.
+    /// Back in the app: send anything waiting, give the Watch today's plan, and send Apple Health.
     func cameBack() async {
         if paired { await web.renew() }
         await flush()
         await syncWatch()
+        await HealthSync.shared.syncIfDue()
     }
 
     /// Today's SirisGym plan to the Watch, without opening the SirisGym screen (0.2.0).
