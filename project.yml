@@ -1,0 +1,78 @@
+# The Xcode project is generated from this file: run `xcodegen` (brew install xcodegen),
+# then open SirisOS.xcodeproj. The .xcodeproj isn't committed.
+name: SirisOS
+options:
+  bundleIdPrefix: com.bradmairs
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "10.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+packages:
+  SirisKit:
+    path: Packages/SirisKit
+targets:
+  SirisOS:
+    type: application
+    platform: iOS
+    sources: [iOS]
+    dependencies:
+      - package: SirisKit
+      - target: SirisGymWatch
+        embed: true
+        codeSign: true
+        copy:
+          destination: productsDirectory
+          subpath: $(CONTENTS_FOLDER_PATH)/Watch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: SirisOS
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  SirisGymWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch]
+    dependencies:
+      - package: SirisKit
+      - sdk: HealthKit.framework
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: SirisGym
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.bradmairs.sirisos
+        WKRunsIndependentlyOfCompanionApp: false
+        WKBackgroundModes: [workout-processing]
+        NSHealthShareUsageDescription: SirisGym reads your heart rate during a workout to show it live and line it up with each set.
+        NSHealthUpdateUsageDescription: SirisGym saves each workout to Health, so it counts towards your rings.
+    entitlements:
+      path: Watch/SirisGymWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+schemes:
+  SirisOS:
+    build:
+      targets:
+        SirisOS: all
+        SirisGymWatch: all
+  SirisGymWatch:
+    build:
+      targets:
+        SirisGymWatch: all

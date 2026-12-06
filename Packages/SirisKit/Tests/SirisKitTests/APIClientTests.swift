@@ -1,0 +1,105 @@
+import XCTest
+@testable import SirisKit
+
+/// A pretend SirisOS: answers each path with a status and body, and records what was asked.
+final class FakeServer: HTTPTransport, @unchecked Sendable {
+    var routes: [String: [(Int, String)]] = [:]
+    var seen: [URLRequest] = []
+    private let lock = NSLock()
+
+    func on(_ path: String, _ answers: (Int, String)...) { routes[path] = answers }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try lock.withLock {
+            seen.append(request)
+            let path = request.url!.path
+            guard var queue = routes[path], !queue.isEmpty else { throw URLError(.cannotConnectToHost) }
+            let answer = queue.count > 1 ? queue.removeFirst() : queue[0]
+            routes[path] = queue
+            let response = HTTPURLResponse(url: request.url!, statusCode: answer.0, httpVersion: nil, headerFields: nil)!
+            return (Data(answer.1.utf8), response)
+        }
+    }
+
+    func body(_ i: Int) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: seen[i].httpBody ?? Data()) as? [String: Any]) ?? [:]
+    }
+}
+
+final class APIClientTests: XCTestCase {
+    let claimed = #"{"device":{"id":"d1","name":"iPhone"},"key":"sdk_abc","access_token":"t1","expires_in":3600,"username":"brad"}"#
+
+    func testPairsAndUsesTheSession() async throws {
+        let server = FakeServer()
+        server.on("/api/v1/devices/claim", (200, claimed))
+        server.on("/api/v1/auth/me", (200, #"{"username":"brad"}"#))
+        let store = MemoryCredentialStore()
+        let api = APIClient(store: store, transport: server)
+
+        let creds = try await api.pair(server: "sirisos.home", code: "abcd-efgh", name: "iPhone", platform: "ios")
+        XCTAssertEqual(creds.server.absoluteString, "https://sirisos.home")
+        XCTAssertEqual(store.load()?.deviceKey, "sdk_abc")
+        XCTAssertEqual(server.body(0)["code"] as? String, "abcd-efgh")
+
+        let me: [String: String] = try await api.get("/api/v1/auth/me")
+        XCTAssertEqual(me["username"], "brad")
+        XCTAssertEqual(server.seen.last?.value(forHTTPHeaderField: "Authorization"), "Bearer t1", "the claim's session is used, no extra call")
+    }
+
+    func testAnExpiredSessionIsRenewedOnce() async throws {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (200, #"{"access_token":"t2","expires_in":3600}"#))
+        server.on("/api/v1/auth/me", (401, #"{"detail":"Invalid or expired session."}"#), (200, #"{"username":"brad"}"#))
+        let store = MemoryCredentialStore(Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "sdk_abc", deviceID: "d1", deviceName: "iPhone"))
+        let api = APIClient(store: store, transport: server)
+
+        let me: [String: String] = try await api.get("/api/v1/auth/me")
+        XCTAssertEqual(me["username"], "brad")
+        XCTAssertEqual(server.seen.map { $0.url!.path }, ["/api/v1/devices/session", "/api/v1/auth/me", "/api/v1/devices/session", "/api/v1/auth/me"])
+    }
+
+    func testAnUnpairedDeviceIsTold() async {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (401, #"{"detail":"This device isn't paired with SirisOS any more. Pair it again."}"#))
+        let store = MemoryCredentialStore(Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "sdk_gone", deviceID: "d1", deviceName: "iPhone"))
+        let api = APIClient(store: store, transport: server)
+        do {
+            let _: [String: String] = try await api.get("/api/v1/gym")
+            XCTFail("should have thrown")
+        } catch {
+            XCTAssertEqual(error as? APIError, .unpaired)
+        }
+    }
+
+    func testAWrongCodeShowsTheServersWords() async {
+        let server = FakeServer()
+        server.on("/api/v1/devices/claim", (401, #"{"detail":"That code isn't right or has run out."}"#))
+        let api = APIClient(store: MemoryCredentialStore(), transport: server)
+        do {
+            try await api.pair(server: "sirisos.home", code: "nope-nope", name: "iPhone", platform: "ios")
+            XCTFail("should have thrown")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "That code isn't right or has run out.")
+        }
+    }
+
+    func testTheOutboxKeepsWhatFailedToSend() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        let outbox = Outbox(file: file)
+        let a = GymSession(id: "a", title: "A", started_at: "2026-12-06T08:00:00Z", ended_at: nil, routine_id: nil, day: nil, gym: nil, entries: [])
+        var b = a
+        b.id = "b"
+        await outbox.add(a)
+        await outbox.add(b)
+        await outbox.add(a)  // sent again: replaced, not doubled
+        let sent = await outbox.flush { session in
+            if session.id == "a" { throw URLError(.notConnectedToInternet) }
+        }
+        XCTAssertEqual(sent, 0)
+        let reopened = Outbox(file: file)
+        let waiting = await reopened.pending.map(\.id)
+        XCTAssertEqual(waiting, ["b", "a"])
+        let all = await reopened.flush { _ in }
+        XCTAssertEqual(all, 2)
+    }
+}
