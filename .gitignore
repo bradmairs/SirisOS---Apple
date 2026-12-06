@@ -1,0 +1,11 @@
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+*.xcuserstate
+.DS_Store
+build/
+# XcodeGen writes these from project.yml
+Watch/Info.plist
+Watch/SirisGymWatch.entitlements

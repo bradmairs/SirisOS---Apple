@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        # The runner's default Xcode: it has the iOS and watchOS simulators installed.
+        run: xcodebuild -version
+      - name: SirisKit tests
+        run: swift test --package-path Packages/SirisKit
+      - name: Generate the project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build the iPhone and Watch apps (simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build -project SirisOS.xcodeproj -scheme SirisOS \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO | tail -40
+      - name: Build the Watch app alone (simulator, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild build -project SirisOS.xcodeproj -scheme SirisGymWatch \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO | tail -40

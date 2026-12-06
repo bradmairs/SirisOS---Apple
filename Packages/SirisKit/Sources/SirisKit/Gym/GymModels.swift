@@ -1,0 +1,195 @@
+import Foundation
+
+/// SirisGym's shapes, as SirisOS's /api/v1/gym sends and takes them. Only what the apps use is decoded.
+
+public struct GymOverview: Decodable, Sendable {
+    public struct Settings: Decodable, Sendable {
+        public var unit: String
+        public var increment: Double?
+        public var rest_s: Int?
+    }
+
+    public struct Active: Decodable, Sendable {
+        public var routine: String
+        public var next_day: Int
+    }
+
+    public struct RoutineSummary: Decodable, Sendable, Identifiable {
+        public struct Day: Decodable, Sendable { public var name: String }
+        public var id: String
+        public var name: String
+        public var days: [Day]
+        public var active: Bool
+    }
+
+    public struct Recent: Decodable, Sendable, Identifiable {
+        public var id: String
+        public var title: String
+        public var started_at: String
+    }
+
+    public var settings: Settings
+    public var active: Active?
+    public var routines: [RoutineSummary]
+    public var recent: [Recent]
+    public var streak_weeks: Int?
+}
+
+/// What to lift for one exercise today (GET /api/v1/gym/plan).
+public struct PlanExercise: Codable, Sendable, Equatable, Identifiable {
+    public struct Suggestion: Codable, Sendable, Equatable {
+        public var weight: Double?
+        public var reps: Int?
+        public var seconds: Int?
+        public var per_set: [Double]?
+        public var why: String?
+
+        public init(weight: Double? = nil, reps: Int? = nil, seconds: Int? = nil, per_set: [Double]? = nil, why: String? = nil) {
+            self.weight = weight
+            self.reps = reps
+            self.seconds = seconds
+            self.per_set = per_set
+            self.why = why
+        }
+    }
+
+    public var exercise: String
+    public var name: String
+    public var sets: Int
+    public var reps: String
+    public var rest_s: Int
+    public var kind: String?
+    public var group: String?
+    public var suggest: Suggestion?
+    public var cues: String?
+
+    public var id: String { exercise }
+
+    public init(exercise: String, name: String, sets: Int, reps: String, rest_s: Int, kind: String? = "weight",
+                group: String? = nil, suggest: Suggestion? = nil, cues: String? = nil) {
+        self.exercise = exercise
+        self.name = name
+        self.sets = sets
+        self.reps = reps
+        self.rest_s = rest_s
+        self.kind = kind
+        self.group = group
+        self.suggest = suggest
+        self.cues = cues
+    }
+
+    /// The weight for set `index` (0-based): its own when the plan gives one per set.
+    public func weight(forSet index: Int) -> Double? {
+        if let per = suggest?.per_set, index < per.count { return per[index] }
+        return suggest?.weight
+    }
+
+    /// The reps to aim for: the suggestion, else the top of the plan's range.
+    public var targetReps: Int {
+        if let r = suggest?.reps { return r }
+        let top = reps.split(separator: "-").last.flatMap { Int($0) }
+        return top ?? 10
+    }
+}
+
+public struct GymPlan: Codable, Sendable, Equatable {
+    public var routine: String
+    public var day: Int
+    public var title: String
+    public var gym: String?
+    public var exercises: [PlanExercise]
+    public var mode_note: String?
+
+    public init(routine: String, day: Int, title: String, gym: String? = nil, exercises: [PlanExercise], mode_note: String? = nil) {
+        self.routine = routine
+        self.day = day
+        self.title = title
+        self.gym = gym
+        self.exercises = exercises
+        self.mode_note = mode_note
+    }
+}
+
+/// One set as logged (SirisOS gym store.SetLog).
+public struct SetLog: Codable, Sendable, Equatable {
+    public var reps: Int?
+    public var weight: Double?
+    public var seconds: Int?
+    public var done: Bool
+    public var type: String
+    public var at: String?
+
+    public init(reps: Int? = nil, weight: Double? = nil, seconds: Int? = nil, done: Bool = true, type: String = "normal", at: String? = nil) {
+        self.reps = reps
+        self.weight = weight
+        self.seconds = seconds
+        self.done = done
+        self.type = type
+        self.at = at
+    }
+}
+
+public struct EntryLog: Codable, Sendable, Equatable {
+    public var exercise: String
+    public var sets: [SetLog]
+    public var group: String?
+
+    public init(exercise: String, sets: [SetLog] = [], group: String? = nil) {
+        self.exercise = exercise
+        self.sets = sets
+        self.group = group
+    }
+}
+
+/// A finished workout, as POST /api/v1/gym/sessions takes it. Sending the same id again replaces it,
+/// so a workout sent twice (say, after a dropped connection) is never counted twice.
+public struct GymSession: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var title: String
+    public var started_at: String
+    public var ended_at: String?
+    public var routine_id: String?
+    public var day: Int?
+    public var gym: String?
+    public var entries: [EntryLog]
+
+    public init(id: String, title: String, started_at: String, ended_at: String?, routine_id: String?, day: Int?, gym: String?, entries: [EntryLog]) {
+        self.id = id
+        self.title = title
+        self.started_at = started_at
+        self.ended_at = ended_at
+        self.routine_id = routine_id
+        self.day = day
+        self.gym = gym
+        self.entries = entries
+    }
+}
+
+public struct SavedSession: Decodable, Sendable {
+    public var ai_pending: Bool?
+}
+
+public enum GymTime {
+    /// ISO 8601 with "Z", as SirisOS expects from the phone.
+    public static func stamp(_ date: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f.string(from: date)
+    }
+}
+
+public enum GymFormat {
+    /// "80 kg", "77.5 kg", "Bodyweight" when there's no weight.
+    public static func weight(_ value: Double?, unit: String) -> String {
+        guard let value, value > 0 else { return "Bodyweight" }
+        return "\(String(format: "%g", value)) \(unit)"
+    }
+
+    /// "2 × 8 at 80 kg": what a planned exercise asks for.
+    public static func plan(_ ex: PlanExercise, unit: String) -> String {
+        if let seconds = ex.suggest?.seconds { return "\(ex.sets) × \(seconds) s" }
+        let reps = ex.suggest?.reps.map(String.init) ?? ex.reps
+        guard let w = ex.weight(forSet: 0), w > 0 else { return "\(ex.sets) × \(reps)" }
+        return "\(ex.sets) × \(reps) at \(weight(w, unit: unit))"
+    }
+}

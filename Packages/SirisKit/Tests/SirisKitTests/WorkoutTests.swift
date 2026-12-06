@@ -1,0 +1,106 @@
+import XCTest
+@testable import SirisKit
+
+final class WorkoutTests: XCTestCase {
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    var plan: GymPlan {
+        GymPlan(routine: "r1", day: 0, title: "Push: A", gym: "g1", exercises: [
+            PlanExercise(exercise: "bench", name: "Bench Press", sets: 2, reps: "6-8", rest_s: 120,
+                         suggest: .init(weight: 80, reps: 8, per_set: [80, 77.5])),
+            PlanExercise(exercise: "ohp", name: "Overhead Press", sets: 1, reps: "8-12", rest_s: 90, suggest: .init(weight: 40)),
+        ])
+    }
+
+    func testFollowsThePlanAndRests() {
+        var w = Workout(id: "w1", plan: plan, startedAt: start)
+        XCTAssertEqual(w.current?.exercise, "bench")
+        XCTAssertEqual(w.nextWeight, 80)
+        XCTAssertEqual(w.nextReps, 8)
+
+        w.logSet(weight: 80, reps: 8, at: start.addingTimeInterval(60))
+        XCTAssertEqual(w.rest?.until, start.addingTimeInterval(180))
+        XCTAssertEqual(w.rest?.next, "Bench Press, set 2")
+        XCTAssertEqual(w.nextWeight, 77.5, "the second set's own weight")
+
+        w.logSet(weight: 77.5, reps: 7, at: start.addingTimeInterval(240))
+        XCTAssertEqual(w.current?.exercise, "ohp", "moves on after the planned sets")
+        XCTAssertEqual(w.rest?.until, start.addingTimeInterval(360), "rests as long as bench asks")
+        XCTAssertEqual(w.rest?.next, "Overhead Press, set 1")
+        XCTAssertEqual(w.nextReps, 12, "the top of the range when no reps are suggested")
+
+        w.logSet(weight: 40, reps: 10, at: start.addingTimeInterval(400))
+        XCTAssertNil(w.rest, "no rest after the last set")
+        w.finish(at: start.addingTimeInterval(420))
+
+        let s = w.session
+        XCTAssertEqual(s.id, "w1")
+        XCTAssertEqual(s.routine_id, "r1")
+        XCTAssertEqual(s.day, 0)
+        XCTAssertEqual(s.entries.map(\.exercise), ["bench", "ohp"])
+        XCTAssertEqual(s.entries[0].sets.map(\.weight), [80, 77.5])
+        XCTAssertEqual(s.entries[0].sets[0].at, GymTime.stamp(start.addingTimeInterval(60)))
+        XCTAssertEqual(s.started_at, "2027-01-15T08:00:00Z")
+    }
+
+    func testUndoGoesBackAcrossExercises() {
+        var w = Workout(id: "w1", plan: plan, startedAt: start)
+        w.logSet(weight: 80, reps: 8, at: start)
+        w.logSet(weight: 77.5, reps: 8, at: start)
+        XCTAssertEqual(w.current?.exercise, "ohp")
+        w.undoLastSet()
+        XCTAssertEqual(w.current?.exercise, "bench")
+        XCTAssertEqual(w.setsDone, 1)
+        XCTAssertNil(w.rest)
+    }
+
+    func testSkippedExercisesAreLeftOut() {
+        var w = Workout(id: "w1", plan: plan, startedAt: start)
+        w.jump(to: 1)
+        w.logSet(weight: 40, reps: 10, at: start)
+        w.finish(at: start)
+        XCTAssertEqual(w.session.entries.map(\.exercise), ["ohp"])
+    }
+
+    func testAnEmptyWorkoutTakesExercisesAsItGoes() {
+        var w = Workout(id: "w2", plan: nil, startedAt: start)
+        XCTAssertNil(w.current)
+        w.add(exercise: "squat")
+        w.logSet(weight: 100, reps: 5, at: start)
+        w.logSet(weight: nil, reps: nil, at: start)
+        XCTAssertEqual(w.nextWeight, nil)
+        w.finish(at: start)
+        XCTAssertEqual(w.session.title, "Workout")
+        XCTAssertEqual(w.session.entries.first?.sets.count, 2)
+    }
+
+    func testDecodesAPlanFromSirisOS() throws {
+        let json = """
+        {"routine":"r1","day":2,"title":"PPL: Legs","gym":"home","deload":false,"mode":"normal","mode_note":null,
+         "exercises":[{"exercise":"squat","sets":3,"reps":"5","rest_s":180,"note":"","group":null,"progression":"linear",
+           "percents":[],"name":"Back Squat","kind":"weight","equipment":"barbell","last":null,
+           "suggest":{"weight":120.0,"reps":5,"why":"Add 2.5 kg.","last_note":null},"warmups":[],"best_e1rm":140.0}]}
+        """
+        let plan = try JSONDecoder().decode(GymPlan.self, from: Data(json.utf8))
+        XCTAssertEqual(plan.exercises.first?.name, "Back Squat")
+        XCTAssertEqual(plan.exercises.first?.weight(forSet: 2), 120)
+        XCTAssertEqual(plan.exercises.first?.targetReps, 5)
+    }
+}
+
+final class GymFormatTests: XCTestCase {
+    func testWeights() {
+        XCTAssertEqual(GymFormat.weight(80, unit: "kg"), "80 kg")
+        XCTAssertEqual(GymFormat.weight(77.5, unit: "kg"), "77.5 kg")
+        XCTAssertEqual(GymFormat.weight(nil, unit: "kg"), "Bodyweight")
+    }
+
+    func testPlanLine() {
+        let bench = PlanExercise(exercise: "bench", name: "Bench", sets: 3, reps: "6-8", rest_s: 120, suggest: .init(weight: 80, reps: 8))
+        XCTAssertEqual(GymFormat.plan(bench, unit: "kg"), "3 × 8 at 80 kg")
+        let pullup = PlanExercise(exercise: "pullup", name: "Pull-up", sets: 3, reps: "5-8", rest_s: 90)
+        XCTAssertEqual(GymFormat.plan(pullup, unit: "kg"), "3 × 5-8")
+        let plank = PlanExercise(exercise: "plank", name: "Plank", sets: 3, reps: "30-60", rest_s: 60, suggest: .init(reps: 60, seconds: 45))
+        XCTAssertEqual(GymFormat.plan(plank, unit: "kg"), "3 × 45 s")
+    }
+}

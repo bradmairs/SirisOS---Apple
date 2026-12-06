@@ -1,0 +1,26 @@
+name: Release
+
+# Merging a VERSION change to main tags v<version> and publishes a GitHub release
+# from docs/releases/<version>.md.
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v exists"; exit 0; fi
+          notes="docs/releases/$v.md"
+          [ -f "$notes" ] || notes=/dev/null
+          gh release create "v$v" --target "$GITHUB_SHA" --title "SirisOS Apple $v" --notes-file "$notes"

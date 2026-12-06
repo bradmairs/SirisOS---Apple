@@ -1,0 +1,38 @@
+name: SirisOS watch
+
+# Every morning: has SirisOS (the server, a public repo) moved on, or added something to its
+# "For the app" list in docs/apple-app.md? If so, open (or update) one issue here, so the next
+# SirisOS-Apple session knows what to bring to the app.
+on:
+  schedule:
+    - cron: "17 20 * * *"  # 7:17 am in Melbourne (summer)
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          raw=https://raw.githubusercontent.com/bradmairs/SirisOS/main
+          latest="$(curl -fsSL "$raw/VERSION" | tr -d '[:space:]')"
+          known="$(tr -d '[:space:]' < SERVER_VERSION)"
+          todo="$(curl -fsSL "$raw/docs/apple-app.md" | grep -E '^- \[ \]' || true)"
+          echo "SirisOS $latest (the app last checked $known)"
+          if [ "$latest" = "$known" ] && [ -z "$todo" ]; then exit 0; fi
+          body="$(printf 'SirisOS is at **%s**; this repo last checked **%s** (`SERVER_VERSION`).\n\nRelease notes since then: https://github.com/bradmairs/SirisOS/tree/main/docs/releases\n\n**For the app** (SirisOS docs/apple-app.md):\n%s\n\nBring what applies to the app, then set `SERVER_VERSION` to %s.' "$latest" "$known" "${todo:-nothing waiting}" "$latest")"
+          open="$(gh issue list --label sirisos-sync --state open --json number --jq '.[0].number' || true)"
+          gh label create sirisos-sync --color 0E8A16 --description "SirisOS changed: check the app" 2>/dev/null || true
+          if [ -n "$open" ]; then
+            gh issue edit "$open" --title "SirisOS $latest: check the app" --body "$body"
+          else
+            gh issue create --title "SirisOS $latest: check the app" --label sirisos-sync --body "$body"
+          fi

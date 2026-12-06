@@ -1,0 +1,26 @@
+# Roadmap
+
+## Now: for Brad, on his iPhone and Watch (TestFlight)
+
+- [x] SirisKit: API client, pairing, SirisGym models, workout logic, outbox, tests (0.1.0)
+- [x] iPhone: pairing, today's SirisGym plan, outbox, settings (0.1.0)
+- [x] Watch: HealthKit workout, live heart rate, sets on the Crown, rest timer and haptic, finish to the iPhone (0.1.0)
+- [x] SirisOS server: pairing codes and device keys (SirisOS 12.21.0)
+- [x] Version handshake with SirisOS, the daily SirisOS check, Xcode Cloud script (0.1.0)
+- [ ] First build on the Mac and on the devices; Xcode Cloud workflow to TestFlight
+- [ ] App icons
+- [ ] Watch: warm-up sets, supersets, swaps and the exercise's cues; "how many more could you have done?"
+- [ ] Watch: recover a workout after the app is killed (HealthKit workout recovery)
+- [ ] Watch: an empty workout (pick exercises on the Watch)
+- [ ] Watch: complications and a Smart Stack widget (next workout, rest left)
+- [ ] iPhone: after a workout, the summary, records and how it felt
+- [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget), Live Activity for the rest timer
+- [ ] iPhone: the inbox, notifications (APNs) and the daily brief
+- [ ] Offline: a local copy of tasks, habits and the gym history (see [offline.md](offline.md))
+
+## Later, only if Brad decides to sell it
+
+- [ ] Customisable: each person's own server and integrations (Mealie, Home Assistant and so on), shown only when the server has them set up
+- [ ] A standalone SirisGym that works with no server
+- [ ] An App Store name (not "SirisOS": too close to Siri), privacy policy, privacy labels, a demo server for App Review
+- [ ] Paid: the local AI (SirisAI with Ollama), sold through Apple's In-App Purchase (StoreKit 2)
