@@ -191,6 +191,10 @@ public actor APIClient {
             (data, response) = try await transport.send(req)
         } catch let error as APIError {
             throw error
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()  // 0.4.1: the screen went away (or loaded twice), not "Can't reach SirisOS"
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             throw APIError.offline(error.localizedDescription)
         }

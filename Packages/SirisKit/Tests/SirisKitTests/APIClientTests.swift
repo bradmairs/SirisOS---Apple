@@ -144,3 +144,24 @@ final class WebSessionTests: XCTestCase {
         }
     }
 }
+
+
+/// A request the system cancelled (a SwiftUI task restarting): not "Can't reach SirisOS" (0.4.1).
+final class CancelledTransport: HTTPTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw URLError(.cancelled) }
+}
+
+final class CancelledTests: XCTestCase {
+    func testACancelledRequestIsACancellationNotAnOfflineError() async throws {
+        let store = MemoryCredentialStore()
+        try store.save(Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "k", deviceID: "d", deviceName: "iPhone"))
+        let api = APIClient(store: store, transport: CancelledTransport(), appVersion: "0.4.1")
+        do {
+            _ = try await api.serverUpdates()
+            XCTFail("should throw")
+        } catch is CancellationError {
+        } catch {
+            XCTFail("got \(error)")
+        }
+    }
+}

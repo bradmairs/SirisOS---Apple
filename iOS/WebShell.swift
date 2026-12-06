@@ -58,6 +58,8 @@ final class WebShell: NSObject, ObservableObject {
             startRenewing()
         } catch APIError.unpaired {
             onUnpaired()
+        } catch is CancellationError {
+            return
         } catch {
             state = .failed(error.localizedDescription)
         }
