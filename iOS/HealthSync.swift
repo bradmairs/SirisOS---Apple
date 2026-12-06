@@ -160,6 +160,8 @@ final class HealthSync: ObservableObject {
             lastSynced = now
             lastResult = "Sent \(export.count) readings: SirisOS saved \(result.summary)."
             defaults.set(now, forKey: "health.lastSynced")
+        } catch is CancellationError {
+            return
         } catch HKError.errorDatabaseInaccessible {
             // The phone is locked: Health can't be read until it's unlocked.
         } catch {

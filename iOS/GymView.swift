@@ -150,6 +150,8 @@ struct GymView: View {
         } catch APIError.unpaired {
             await model.lostPairing()
             return
+        } catch is CancellationError {
+            return  // 0.4.1: SwiftUI started the load twice and cancelled one: not a problem to show
         } catch {
             problem = error.localizedDescription
         }
