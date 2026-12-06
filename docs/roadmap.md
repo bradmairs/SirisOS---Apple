@@ -8,7 +8,7 @@
 - [x] SirisOS server: pairing codes and device keys (SirisOS 12.21.0)
 - [x] Version handshake with SirisOS, the daily SirisOS check, Xcode Cloud script (0.1.0)
 - [ ] First build on the Mac and on the devices; Xcode Cloud workflow to TestFlight
-- [ ] App icons
+- [x] App icons (0.1.2)
 - [ ] Watch: warm-up sets, supersets, swaps and the exercise's cues; "how many more could you have done?"
 - [ ] Watch: recover a workout after the app is killed (HealthKit workout recovery)
 - [ ] Watch: an empty workout (pick exercises on the Watch)
