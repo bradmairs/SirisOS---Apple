@@ -1,7 +1,7 @@
 import SwiftUI
 import SirisKit
 
-/// The workout: swipe between the set, the exercise list and the controls.
+/// The workout: swipe between the controls, the set and the exercise list.
 struct WorkoutView: View {
     @EnvironmentObject var model: WatchModel
     @State private var page = 0
@@ -13,8 +13,11 @@ struct WorkoutView: View {
             ExerciseListView(onPick: { page = 0 }).tag(1)
         }
         .tabViewStyle(.page)
+        .containerBackground(Siris.glow(resting ? Siris.mint : Siris.accentStrong), for: .tabView)
         .navigationBarBackButtonHidden(true)
     }
+
+    private var resting: Bool { (model.workout?.rest?.until ?? .distantPast) > Date() }
 }
 
 /// The next set: weight on the Digital Crown, reps with + and −, then Done. Between sets, the rest.
@@ -32,37 +35,57 @@ struct SetView: View {
             } else if let ex = workout.current {
                 content(workout, ex)
             } else {
-                Text("All sets done. Swipe right to finish.").font(.footnote).multilineTextAlignment(.center)
+                VStack(spacing: 8) {
+                    Image(systemName: "checkmark.seal.fill").font(.title).foregroundStyle(Siris.mint)
+                    Text("All sets done").font(.headline)
+                    Text("Swipe right to finish.").font(.footnote).foregroundStyle(Siris.ink2)
+                }
             }
         }
     }
 
     private func content(_ workout: Workout, _ ex: PlanExercise) -> some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text("Set \(workout.setsDone + 1) of \(ex.sets)").font(.caption2).foregroundStyle(.secondary)
+        VStack(spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                SetDots(done: workout.setsDone, of: ex.sets)
                 Spacer()
                 HeartRateLabel(bpm: model.health.heartRate)
             }
-            Text(ex.name).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
-            Text(weight > 0 ? GymFormat.weight(weight, unit: model.unit) : "Bodyweight")
-                .font(.title2.monospacedDigit())
-                .focusable()
-                .digitalCrownRotation($weight, from: 0, through: 500, by: step, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-            HStack {
-                Button { reps = max(0, reps - 1) } label: { Image(systemName: "minus") }
-                Text("\(reps) reps").font(.body.monospacedDigit()).frame(minWidth: 60)
-                Button { reps += 1 } label: { Image(systemName: "plus") }
+            Text(ex.name)
+                .font(.system(.headline, design: .rounded))
+                .foregroundStyle(Siris.ink)
+                .lineLimit(2).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(weight > 0 ? GymFormat.number(weight) : "BW")
+                    .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(Siris.accent)
+                    .contentTransition(.numericText())
+                if weight > 0 { Text(model.unit).font(.caption).foregroundStyle(Siris.ink3) }
+                Spacer()
+                Image(systemName: "digitalcrown.arrow.clockwise").font(.caption2).foregroundStyle(Siris.ink3)
             }
-            .buttonStyle(.bordered)
+            .focusable()
+            .digitalCrownRotation($weight, from: 0, through: 500, by: step, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            HStack(spacing: 6) {
+                RoundButton(symbol: "minus") { reps = max(0, reps - 1) }
+                Text("\(reps)").font(.system(.title3, design: .rounded).monospacedDigit().weight(.semibold))
+                    .frame(minWidth: 34)
+                    .contentTransition(.numericText())
+                Text("reps").font(.caption2).foregroundStyle(Siris.ink3)
+                RoundButton(symbol: "plus") { reps += 1 }
+            }
             Button {
                 Haptics.setDone()
                 model.logSet(weight: weight > 0 ? weight : nil, reps: reps)
             } label: {
-                Text("Done").frame(maxWidth: .infinity)
+                Label("Done", systemImage: "checkmark")
             }
-            .tint(.green)
+            .buttonStyle(SirisButtonStyle(tint: Siris.mint))
         }
+        .padding(.horizontal, 4)
+        .animation(.snappy, value: reps)
+        .animation(.snappy, value: weight)
         .onAppear { reset(workout) }
         .onChange(of: "\(workout.exerciseIndex)-\(workout.setsDone)") { _, _ in
             if let w = model.workout { reset(w) }
@@ -75,21 +98,72 @@ struct SetView: View {
     }
 }
 
+struct SetDots: View {
+    let done: Int
+    let of: Int
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<max(of, done), id: \.self) { i in
+                Capsule()
+                    .fill(i < done ? Siris.mint : i == done ? Siris.accent : Siris.ink3.opacity(0.4))
+                    .frame(width: i == done ? 14 : 6, height: 6)
+            }
+        }
+        .accessibilityLabel("Set \(done + 1) of \(of)")
+    }
+}
+
+struct RoundButton: View {
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 34, height: 34)
+        }
+        .buttonStyle(.plain)
+        .background(Circle().fill(Siris.glassFill))
+        .overlay(Circle().strokeBorder(Siris.rimHigh, lineWidth: 1))
+    }
+}
+
 struct RestView: View {
     @EnvironmentObject var model: WatchModel
     let rest: Workout.Rest
     let heartRate: Double
+    @State private var total: TimeInterval = 90
 
     var body: some View {
-        VStack(spacing: 6) {
-            Text("Rest").font(.caption).foregroundStyle(.secondary)
-            Text(timerInterval: Date()...rest.until, countsDown: true)
-                .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.cyan)
-            if !rest.next.isEmpty { Text("Next: \(rest.next)").font(.caption2).lineLimit(2).multilineTextAlignment(.center) }
-            HeartRateLabel(bpm: heartRate)
-            Button("Skip") { model.skipRest() }
+        VStack(spacing: 4) {
+            ZStack {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let left = max(0, rest.until.timeIntervalSince(context.date))
+                    Circle().stroke(Siris.mint.opacity(0.18), lineWidth: 7)
+                    Circle()
+                        .trim(from: 0, to: total > 0 ? left / total : 0)
+                        .stroke(Siris.mint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.linear(duration: 1), value: left)
+                }
+                VStack(spacing: 0) {
+                    Text("REST").font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink3)
+                    Text(timerInterval: Date()...rest.until, countsDown: true)
+                        .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(Siris.mint)
+                    HeartRateLabel(bpm: heartRate)
+                }
+            }
+            .frame(width: 112, height: 112)
+            if !rest.next.isEmpty {
+                Text("Next: \(rest.next)").font(.caption2).foregroundStyle(Siris.ink2).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Button("Skip rest") { model.skipRest() }
+                .font(.footnote)
+                .buttonStyle(.plain)
+                .foregroundStyle(Siris.accent)
         }
+        .onAppear { total = max(1, rest.until.timeIntervalSinceNow) }
         // Back to the set when the rest runs out.
         .task(id: rest.until) {
             let wait = rest.until.timeIntervalSinceNow
@@ -104,7 +178,12 @@ struct HeartRateLabel: View {
 
     var body: some View {
         if bpm > 0 {
-            Label("\(Int(bpm))", systemImage: "heart.fill").font(.caption2.monospacedDigit()).foregroundStyle(.red)
+            HStack(spacing: 2) {
+                Image(systemName: "heart.fill").symbolEffect(.pulse, options: .repeating)
+                Text("\(Int(bpm))").monospacedDigit()
+            }
+            .font(.system(.caption, design: .rounded).weight(.semibold))
+            .foregroundStyle(Siris.zone(bpm))
         }
     }
 }
@@ -122,14 +201,15 @@ struct ExerciseListView: View {
                         onPick()
                     } label: {
                         HStack {
-                            VStack(alignment: .leading) {
-                                Text(ex.name).lineLimit(2)
-                                Text("\(workout.entries[i].sets.count) of \(ex.sets) sets").font(.caption2).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ex.name).lineLimit(2).foregroundStyle(i == workout.exerciseIndex ? Siris.accent : Siris.ink)
+                                SetDots(done: workout.entries[i].sets.count, of: ex.sets)
                             }
                             Spacer()
-                            if workout.entries[i].sets.count >= ex.sets { Image(systemName: "checkmark").foregroundStyle(.green) }
+                            if workout.entries[i].sets.count >= ex.sets { Image(systemName: "checkmark.circle.fill").foregroundStyle(Siris.mint) }
                         }
                     }
+                    .listRowBackground(RoundedRectangle(cornerRadius: 14).fill(Siris.glassFill))
                 }
             }
         }
@@ -142,21 +222,23 @@ struct ControlsView: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            if let w = model.workout {
+                Text(w.startedAt, style: .timer)
+                    .font(.system(.title3, design: .rounded).monospacedDigit().weight(.semibold))
+                    .foregroundStyle(Siris.accent)
+                Text("\(w.setsLogged) of \(w.setsPlanned) sets").font(.caption2).foregroundStyle(Siris.ink3)
+            }
             Button {
                 Task { await model.finish() }
             } label: {
-                Label("Finish", systemImage: "checkmark")
+                Label("Finish", systemImage: "flag.checkered")
             }
-            .tint(.green)
-            Button {
-                model.undo()
-            } label: {
-                Label("Undo set", systemImage: "arrow.uturn.backward")
-            }
-            Button(role: .destructive) {
-                confirmDiscard = true
-            } label: {
-                Label("Discard", systemImage: "xmark")
+            .buttonStyle(SirisButtonStyle(tint: Siris.mint))
+            HStack {
+                Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .tint(Siris.accent)
+                Button(role: .destructive) { confirmDiscard = true } label: { Image(systemName: "xmark") }
+                    .tint(Siris.critical)
             }
         }
         .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard) {

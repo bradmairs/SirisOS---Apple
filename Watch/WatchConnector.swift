@@ -19,6 +19,19 @@ final class WatchConnector: NSObject, WCSessionDelegate {
         WCSession.default.transferUserInfo([WatchMessage.sessionKey: data])
     }
 
+    /// The workout as it happens, to the iPhone's live screen (0.4.0). Only while the iPhone is reachable: a live
+    /// update that can't go now is out of date by the next one, so nothing is queued.
+    func sendLive(_ message: [String: Any]) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isReachable else { return }
+        WCSession.default.sendMessage(message, replyHandler: nil, errorHandler: nil)
+    }
+
+    var onReachable: (() -> Void)?
+
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        if session.isReachable { onReachable?() }
+    }
+
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let context = session.receivedApplicationContext
         if !context.isEmpty { deliver(context) }

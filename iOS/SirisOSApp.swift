@@ -14,8 +14,16 @@ struct SirisOSApp: App {
                 .environmentObject(model)
                 .task { await model.start() }
                 .onChange(of: phase) { _, now in
-                    if now == .active { Task { await model.cameBack() } }
+                    if now == .active {
+                        AppLock.shared.cameBack()
+                        Task { await model.cameBack() }
+                    }
+                    if now == .background {
+                        AppLock.shared.wentAway()
+                        Notifier.shared.scheduleRefresh()
+                    }
                 }
+                .overlay { LockOverlay() }
         }
     }
 }
@@ -37,7 +45,10 @@ enum QuickAction {
 final class AppDelegate: NSObject, UIApplicationDelegate {
     /// HealthKit can launch the app in the background with new data: listen straight away (0.3.0).
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        MainActor.assumeIsolated { HealthSync.shared.startObserving() }
+        MainActor.assumeIsolated {
+            HealthSync.shared.startObserving()
+            Notifier.shared.start()  // 0.4.0: notifications and background refresh
+        }
         return true
     }
 
@@ -73,10 +84,18 @@ final class AppModel: ObservableObject {
     @Published var compatibility: String?
     @Published var serverVersion: String?
     @Published var serverUpdate: ServerUpdates?
+    /// The workout running on the Watch, live (0.4.0).
+    @Published var live = LiveWorkoutFeed()
+    @Published var showingLive = false
+    @Published var gymUnit = "kg"
 
     init() {
         watch.onSession = { [weak self] session in
             Task { @MainActor in await self?.received(session) }
+        }
+        watch.onLive = { [weak self] message in
+            let copy = message  // property-list values only
+            Task { @MainActor in self?.receiveLive(copy) }
         }
     }
 
@@ -101,12 +120,14 @@ final class AppModel: ObservableObject {
         await flush()
         await syncWatch()
         await HealthSync.shared.syncIfDue()
+        await Notifier.shared.cameBack()
     }
 
     /// Today's SirisGym plan to the Watch, without opening the SirisGym screen (0.2.0).
     func syncWatch() async {
         guard await api.isPaired else { return }
         guard let overview = try? await api.gymOverview() else { return }
+        gymUnit = overview.settings.unit
         if let active = overview.active, let plan = try? await api.gymPlan(routine: active.routine, day: active.next_day) {
             watch.send(plan: plan, unit: overview.settings.unit)
         } else {
@@ -153,6 +174,13 @@ final class AppModel: ObservableObject {
         notice = APIError.unpaired.localizedDescription
     }
 
+    /// A live update from the Watch. A new workout opens the live screen.
+    func receiveLive(_ message: [String: Any]) {
+        let before = live.workout?.id
+        live.receive(message)
+        if let now = live.workout?.id, now != before, paired { showingLive = true }
+    }
+
     func received(_ session: GymSession) async {
         await outbox.add(session)
         await flush()
@@ -178,9 +206,18 @@ struct RootView: View {
         Group {
             if model.paired {
                 SirisOSScreen(web: model.web, showNative: { showingNative = true })
+                    .overlay(alignment: .bottom) { LivePill() }
                     .sheet(isPresented: $showingNative) { NativeScreens() }
+                    .fullScreenCover(isPresented: $model.showingLive) { LiveWorkoutView() }
             } else {
                 NavigationStack { PairView() }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notifier.open)) { note in
+            if let path = note.object as? String, model.paired {
+                showingNative = false
+                model.showingLive = false
+                model.web.open(path: path)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { note in
@@ -232,6 +269,17 @@ struct NativeScreens: View {
                 .tabItem { Label("SirisGym", systemImage: "dumbbell") }
             NavigationStack { SettingsView() }
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+    }
+}
+
+/// Face ID over everything while SirisOS is locked (0.4.0).
+struct LockOverlay: View {
+    @ObservedObject var lock = AppLock.shared
+
+    var body: some View {
+        if lock.enabled && lock.locked {
+            LockScreen().transition(.opacity)
         }
     }
 }

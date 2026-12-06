@@ -185,6 +185,9 @@ public enum GymFormat {
         return "\(String(format: "%g", value)) \(unit)"
     }
 
+    /// "80", "77.5": a weight with no unit.
+    public static func number(_ value: Double) -> String { String(format: "%g", value) }
+
     /// "2 × 8 at 80 kg": what a planned exercise asks for.
     public static func plan(_ ex: PlanExercise, unit: String) -> String {
         if let seconds = ex.suggest?.seconds { return "\(ex.sets) × \(seconds) s" }

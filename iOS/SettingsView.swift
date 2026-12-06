@@ -25,6 +25,8 @@ struct SettingsView: View {
                 Section { Text(compatibility).foregroundStyle(.orange) }
             }
             HealthSection()
+            NotificationsSection()
+            LockSection()
             Section {
                 Button("Unpair this iPhone", role: .destructive) { confirming = true }
             } footer: {
@@ -68,6 +70,48 @@ struct HealthSection: View {
             Text("Apple Health and Fitness")
         } footer: {
             Text("Steps, rings, heart rate, HRV, sleep, weight and workouts go to your SirisOS when you open the app and in the background, for readiness, training and SirisAI. Change what it can read in Settings → Health → Data Access & Devices → SirisOS.")
+        }
+    }
+}
+
+/// SirisOS's notifications on this iPhone (0.4.0).
+struct NotificationsSection: View {
+    @ObservedObject var notifier = Notifier.shared
+
+    var body: some View {
+        Section {
+            if notifier.enabled {
+                ForEach(NotificationTopic.allCases, id: \.self) { topic in
+                    Toggle(topic.title, isOn: Binding(get: { notifier.topics.contains(topic.rawValue) },
+                                                      set: { on in Task { await notifier.set(topic, on: on) } }))
+                }
+                if let last = notifier.lastCollected {
+                    LabeledContent("Last checked", value: last.formatted(date: .omitted, time: .shortened))
+                }
+                Button("Check now") { Task { await notifier.collect() } }
+                Button("Turn off", role: .destructive) { Task { await notifier.disable() } }
+            } else {
+                Button("Turn on notifications") { Task { await notifier.enable() } }
+            }
+            if let problem = notifier.problem { Text(problem).font(.footnote).foregroundStyle(.orange) }
+        } header: {
+            Text("Notifications")
+        } footer: {
+            Text("SirisOS keeps them for this iPhone, and the app collects them when you open it and in the background (iOS picks when, usually within the hour). Inbox ones have Done, Snooze and the rest as buttons. SirisOS's quiet hours, roundups and daily cap apply as on the web.")
+        }
+    }
+}
+
+struct LockSection: View {
+    @ObservedObject var lock = AppLock.shared
+
+    var body: some View {
+        Section {
+            Toggle("Lock with \(AppLock.biometry)", isOn: Binding(get: { lock.enabled }, set: { on in
+                if on { Task { await lock.turnOn() } } else { lock.enabled = false }
+            }))
+        } footer: {
+            Text("Asks when SirisOS opens, and when you come back after five minutes away.")
         }
     }
 }

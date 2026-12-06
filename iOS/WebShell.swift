@@ -63,6 +63,12 @@ final class WebShell: NSObject, ObservableObject {
         }
     }
 
+    /// Open one of SirisOS's pages ("/inbox", "/act?t=…"), from a notification.
+    func open(path: String) {
+        guard let server, let url = URL(string: path, relativeTo: server), isSirisOS(url) else { return }
+        webView.load(URLRequest(url: url))
+    }
+
     /// Keep the page on a current session: when the app comes back, and every few minutes while it's open. Only asks
     /// SirisOS for a new one once the old one is about to run out, and works with a SirisOS older than 12.23 too.
     func renew() async {

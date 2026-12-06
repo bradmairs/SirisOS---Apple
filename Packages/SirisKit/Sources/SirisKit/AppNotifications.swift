@@ -1,0 +1,96 @@
+import Foundation
+
+/// SirisOS's notifications for this iPhone (0.4.0, SirisOS 12.25). Web Push can't reach a web view, and Apple's push
+/// service needs the paid developer program, so SirisOS keeps a queue for each paired iPhone and the app collects it.
+public struct AppNotification: Decodable, Equatable, Sendable, Identifiable {
+    public struct Action: Decodable, Equatable, Sendable {
+        public let action: String
+        public let title: String
+    }
+
+    public let seq: Int
+    public let title: String
+    public let body: String?
+    public let url: String?
+    public let key: String?
+    public let tag: String?
+    public let urgency: String?
+    public let actions: [Action]?
+    /// The signed token the buttons are pressed with (`POST /api/v1/push/act`).
+    public let token: String?
+
+    public var id: Int { seq }
+
+    /// Notifications with the same buttons share a category, named by their actions ("done.later.snooze").
+    public var category: String? {
+        guard let actions, !actions.isEmpty, token != nil else { return nil }
+        return "sirisos." + actions.map(\.action).joined(separator: ".")
+    }
+}
+
+public struct NotificationBatch: Decodable, Equatable, Sendable {
+    public let registered: Bool
+    public let items: [AppNotification]
+    public let seq: Int
+}
+
+public struct NotificationSettings: Decodable, Equatable, Sendable {
+    public let registered: Bool
+    public let topics: [String]
+    public let seq: Int
+}
+
+/// The topics SirisOS sends, in the words the app shows.
+public enum NotificationTopic: String, CaseIterable, Sendable {
+    case inbox, brief, gym, home, nudges, career, apps
+
+    public var title: String {
+        switch self {
+        case .inbox: return "Inbox: urgent and needs a look"
+        case .brief: return "Daily brief"
+        case .gym: return "SirisGym"
+        case .home: return "Home jobs, network and power"
+        case .nudges: return "Nudges and wind-down"
+        case .career: return "Career goals and CPD"
+        case .apps: return "A Siris app goes down"
+        }
+    }
+}
+
+extension APIClient {
+    public func notificationSettings() async throws -> NotificationSettings { try await get("/api/v1/push/app") }
+
+    public func registerNotifications(topics: [String], label: String) async throws -> NotificationSettings {
+        try await Self.decoder.decode(NotificationSettings.self, from: request("PUT", "/api/v1/push/app",
+                                                                               body: Self.encoder.encode(TopicsIn(topics: topics, label: label))))
+    }
+
+    public func unregisterNotifications() async throws {
+        _ = try await request("DELETE", "/api/v1/push/app", body: nil)
+    }
+
+    /// What's waiting after the last one shown.
+    public func collectNotifications(after seq: Int) async throws -> NotificationBatch {
+        try await get("/api/v1/push/app/collect?after=\(seq)")
+    }
+
+    /// A notification's button (Done, In an hour…), with its own token: no sign-in needed, as on the /act page.
+    @discardableResult
+    public func pressNotificationAction(token: String, action: String) async throws -> String? {
+        let data = try await request("POST", "/api/v1/push/act", body: Self.encoder.encode(["token": token, "action": action]))
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["message"] as? String
+    }
+
+    /// The app is open: SirisOS sends to the device used last, and this is it (`app:<device id>`).
+    public func markActive(label: String) async {
+        guard let id = credentials?.deviceID else { return }
+        let device = "app-" + String(id.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "_" || $0 == "-" }.prefix(70))
+        let body = try? Self.encoder.encode(["device": device, "endpoint": "app:\(id)", "label": label])
+        _ = try? await request("POST", "/api/v1/push/active", body: body)
+    }
+}
+
+private struct TopicsIn: Encodable {
+    let topics: [String]
+    let label: String
+}

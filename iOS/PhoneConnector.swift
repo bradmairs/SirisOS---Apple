@@ -7,6 +7,8 @@ import SirisKit
 /// delivered even if the iPhone app wasn't open).
 final class PhoneConnector: NSObject, WCSessionDelegate {
     var onSession: ((GymSession) -> Void)?
+    /// 0.4.0: the workout as it happens on the Watch, and its heart rate (see `LiveWorkoutFeed`).
+    var onLive: (([String: Any]) -> Void)?
     private var waitingContext: [String: Any]?
 
     func activate() {
@@ -36,6 +38,10 @@ final class PhoneConnector: NSObject, WCSessionDelegate {
 
     func sessionDidDeactivate(_ session: WCSession) {
         session.activate()  // the Watch was swapped: talk to the new one
+    }
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        onLive?(message)
     }
 
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {

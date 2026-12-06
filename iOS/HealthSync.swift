@@ -122,6 +122,7 @@ final class HealthSync: ObservableObject {
                 guard error == nil else { done(); return }
                 Task { @MainActor in
                     await HealthSync.shared.syncInBackground()
+                    await Notifier.shared.collect()  // 0.4.0: a Health wake-up also brings in SirisOS's notifications
                     done()
                 }
             }
