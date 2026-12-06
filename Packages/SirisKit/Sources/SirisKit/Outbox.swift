@@ -21,9 +21,13 @@ public actor Outbox {
 
     public var pending: [GymSession] { items }
 
+    /// Queue a workout. One already waiting with the same id is replaced where it stands, so the queue stays oldest first.
     public func add(_ session: GymSession) {
-        items.removeAll { $0.id == session.id }
-        items.append(session)
+        if let i = items.firstIndex(where: { $0.id == session.id }) {
+            items[i] = session
+        } else {
+            items.append(session)
+        }
         persist()
     }
 

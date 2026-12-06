@@ -102,7 +102,7 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(sent, 0)
         let reopened = Outbox(file: file)
         let waiting = await reopened.pending.map(\.id)
-        XCTAssertEqual(waiting, ["b", "a"])
+        XCTAssertEqual(waiting, ["a", "b"], "a resend replaces in place, oldest first")
         let all = await reopened.flush { _ in }
         XCTAssertEqual(all, 2)
     }
