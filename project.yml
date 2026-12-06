@@ -9,11 +9,11 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1.1"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: "8AG49S8DFT"
     CODE_SIGN_STYLE: Automatic
 packages:
   SirisKit:
