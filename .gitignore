@@ -9,3 +9,4 @@ build/
 # XcodeGen writes these from project.yml
 Watch/Info.plist
 Watch/SirisGymWatch.entitlements
+iOS/SirisOS.entitlements

@@ -1,0 +1,80 @@
+import XCTest
+@testable import SirisKit
+
+final class HealthExportTests: XCTestCase {
+    let sydney = TimeZone(identifier: "Australia/Sydney")!
+    var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = sydney
+        return c
+    }
+    func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    func testShapedLikeHealthAutoExportByTheHour() throws {
+        let export = HealthExport(
+            metrics: [
+                .init(name: "step_count", units: "count", readings: [.qty(at(6, 9), 912), .qty(at(6, 10), 40.25)]),
+                .init(name: "heart_rate", units: "count/min", readings: [.range(at(6, 9), avg: 71.4, min: 58, max: 120)]),
+                .init(name: "vo2_max", units: "ml/(kg·min)", readings: []),
+            ],
+            sleep: [.init(start: at(5, 23, 10), end: at(6, 1, 0), stage: .core)],
+            workouts: [.init(id: "w1", name: "Outdoor Run", start: at(6, 7), end: at(6, 7, 30), km: 5.01, kcal: 320,
+                             heartRate: [.init(date: at(6, 7, 1), avg: 140, max: 150), .init(date: at(6, 7, 2), avg: 160, max: 171)])]
+        )
+        let body = try JSONSerialization.jsonObject(with: export.json(timeZone: sydney)) as! [String: Any]
+        let data = body["data"] as! [String: Any]
+        let metrics = data["metrics"] as! [[String: Any]]
+        XCTAssertEqual(metrics.map { $0["name"] as! String }, ["step_count", "heart_rate", "sleep_analysis"])  // empty ones left out
+        let steps = metrics[0]["data"] as! [[String: Any]]
+        XCTAssertEqual(steps[0]["date"] as? String, "2026-12-06 09:00:00 +1100")
+        XCTAssertEqual(steps[1]["qty"] as? Double, 40.25)
+        let hr = (metrics[1]["data"] as! [[String: Any]])[0]
+        XCTAssertEqual(hr["Avg"] as? Double, 71.4)
+        XCTAssertEqual(hr["Min"] as? Double, 58)
+        XCTAssertNil(hr["qty"])
+        let sleep = (metrics[2]["data"] as! [[String: Any]])[0]
+        XCTAssertEqual(sleep["startDate"] as? String, "2026-12-05 23:10:00 +1100")
+        XCTAssertEqual(sleep["value"] as? String, "Core")
+        let run = (data["workouts"] as! [[String: Any]])[0]
+        XCTAssertEqual(run["name"] as? String, "Outdoor Run")
+        XCTAssertEqual(run["duration"] as? Double, 1800)
+        XCTAssertEqual((run["distance"] as? [String: Any])?["units"] as? String, "km")
+        XCTAssertEqual((run["avgHeartRate"] as? [String: Any])?["qty"] as? Double, 150)
+        XCTAssertEqual((run["maxHeartRate"] as? [String: Any])?["qty"] as? Double, 171)
+        XCTAssertEqual((run["heartRateData"] as? [[String: Any]])?.count, 2)
+        XCTAssertEqual(export.count, 5)
+    }
+
+    func testEmpty() {
+        XCTAssertTrue(HealthExport(metrics: [.init(name: "step_count", units: "count", readings: [])]).isEmpty)
+    }
+
+    func testTheFirstSyncSendsAFortnightThenFromTheDayBefore() {
+        let now = at(6, 15)
+        let first = HealthSyncWindow.range(lastSynced: nil, now: now, calendar: calendar)
+        XCTAssertEqual(calendar.dateComponents([.month, .day], from: first.start), DateComponents(month: 11, day: 23))
+        XCTAssertEqual(first.end, now)
+        let later = HealthSyncWindow.range(lastSynced: at(6, 9), now: now, calendar: calendar)
+        XCTAssertEqual(later.start, at(5, 0))
+        let long = HealthSyncWindow.range(lastSynced: at(1, 9).addingTimeInterval(-90 * 86_400), now: now, calendar: calendar)
+        XCTAssertEqual(calendar.dateComponents([.month, .day], from: long.start), DateComponents(month: 11, day: 6))  // at most 31 days
+    }
+
+    func testSendsWithTheDeviceSession() async throws {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600,"username":"brad"}"#))
+        server.on("/api/v1/health/import/app", (200, #"{"ok":true,"format":"health_auto_export","days":{"2026-12-05":{"steps":9000},"2026-12-06":{"steps":912}}}"#))
+        let store = MemoryCredentialStore()
+        try store.save(Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "k", deviceID: "d", deviceName: "iPhone"))
+        let api = APIClient(store: store, transport: server, appVersion: "0.3.0")
+        let result = try await api.importHealth(HealthExport(metrics: [.init(name: "step_count", units: "count", readings: [.qty(at(6, 9), 912)])]),
+                                                timeZone: sydney)
+        XCTAssertEqual(result.summary, "2 days (2026-12-05 to 2026-12-06)")
+        let sent = server.seen.last!
+        XCTAssertEqual(sent.url?.path, "/api/v1/health/import/app")
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "Authorization"), "Bearer t1")
+        XCTAssertEqual(sent.timeoutInterval, 120)
+    }
+}

@@ -27,7 +27,7 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
 }
 
 final class APIClientTests: XCTestCase {
-    let claimed = #"{"device":{"id":"d1","name":"iPhone"},"key":"sdk_abc","access_token":"t1","expires_in":3600,"username":"brad","server_version":"12.22.0","app_min_version":"0.1.0"}"#
+    let claimed = #"{"device":{"id":"d1","name":"iPhone"},"key":"sdk_abc","access_token":"t1","expires_in":3600,"username":"brad","server_version":"12.24.0","app_min_version":"0.1.0"}"#
 
     func testPairsAndUsesTheSession() async throws {
         let server = FakeServer()
@@ -42,7 +42,7 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(server.body(0)["code"] as? String, "abcd-efgh")
         XCTAssertEqual(server.body(0)["app_version"] as? String, "0.1.0", "the server learns the app's version")
         let info = await api.serverInfo
-        XCTAssertEqual(info.serverVersion, "12.22.0")
+        XCTAssertEqual(info.serverVersion, "12.24.0")
         XCTAssertEqual(info.verdict, .fine)
 
         let me: [String: String] = try await api.get("/api/v1/auth/me")
