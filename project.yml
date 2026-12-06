@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.3.0"
-    CURRENT_PROJECT_VERSION: "5"
+    MARKETING_VERSION: "0.4.0"
+    CURRENT_PROJECT_VERSION: "6"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -32,9 +32,17 @@ targets:
         copy:
           destination: productsDirectory
           subpath: $(CONTENTS_FOLDER_PATH)/Watch
+    info:
+      path: iOS/Info.plist
+      properties:
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.bradmairs.sirisos.refresh]
+        NSFaceIDUsageDescription: SirisOS can lock itself with Face ID, because your finances, health and home are in it.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos
+        # Siri's phrase training (AppIntentsSSUTraining) hangs the build on this Mac; the exact phrases still work.
+        APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING: NO
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: SirisOS
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

@@ -20,6 +20,8 @@
 - [ ] Watch: complications and a Smart Stack widget (next workout, rest left)
 - [ ] iPhone: after a workout, the summary, records and how it felt
 - [ ] iPhone: State of Mind (iOS 18) and workout routes to SirisTrails, from Health
+- [x] iPhone: SirisGym live from the Watch (heart rate, sets, rest), SirisOS look, native notifications, Face ID lock (0.4.0, SirisOS 12.25)
+- [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget), Live Activity for the rest timer
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief
 - [ ] Offline: a local copy of tasks, habits and the gym history (see [offline.md](offline.md))
