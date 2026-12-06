@@ -107,3 +107,40 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(all, 2)
     }
 }
+
+/// SirisOS 12.23: the web app inside the iPhone app signs in with the device's session.
+final class WebSessionTests: XCTestCase {
+    let creds = Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "sdk_abc", deviceID: "d1", deviceName: "iPhone")
+
+    func testGivesTheSessionAndItsUser() async throws {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600,"username":"brad"}"#))
+        let api = APIClient(store: MemoryCredentialStore(creds), transport: server)
+        let web = try await api.webSession()
+        XCTAssertEqual(web, WebSession(token: "t1", user: "brad"))
+        _ = try await api.webSession()
+        XCTAssertEqual(server.seen.count, 1, "a session that hasn't run out is reused")
+    }
+
+    func testFreshAsksAgain() async throws {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600,"username":"brad"}"#),
+                  (200, #"{"access_token":"t2","expires_in":3600,"username":"brad"}"#))
+        let api = APIClient(store: MemoryCredentialStore(creds), transport: server)
+        _ = try await api.webSession()
+        let web = try await api.webSession(fresh: true)
+        XCTAssertEqual(web.token, "t2")
+    }
+
+    func testAnUnpairedDeviceGetsNone() async {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (401, #"{"detail":"This device isn't paired with SirisOS any more."}"#))
+        let api = APIClient(store: MemoryCredentialStore(creds), transport: server)
+        do {
+            _ = try await api.webSession(fresh: true)
+            XCTFail("should have thrown")
+        } catch {
+            XCTAssertEqual(error as? APIError, .unpaired)
+        }
+    }
+}

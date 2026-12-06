@@ -4,14 +4,51 @@ import SirisKit
 
 @main
 struct SirisOSApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(model)
                 .task { await model.start() }
+                .onChange(of: phase) { _, now in
+                    if now == .active { Task { await model.cameBack() } }
+                }
         }
+    }
+}
+
+/// Home Screen quick actions (long-press the app icon): "SirisGym and settings" opens the app's own screens.
+enum QuickAction {
+    static let native = "com.bradmairs.sirisos.native"
+    static let notification = Notification.Name("SirisOSQuickAction")
+    @MainActor static var pending: String?
+
+    @MainActor static func install() {
+        UIApplication.shared.shortcutItems = [
+            UIApplicationShortcutItem(type: native, localizedTitle: "SirisGym and settings", localizedSubtitle: "The app's own screens",
+                                      icon: UIApplicationShortcutIcon(systemImageName: "gearshape"), userInfo: nil),
+        ]
+    }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let item = options.shortcutItem { MainActor.assumeIsolated { QuickAction.pending = item.type } }
+        let config = UISceneConfiguration(name: nil, sessionRole: session.role)
+        config.delegateClass = SceneDelegate.self
+        return config
+    }
+}
+
+final class SceneDelegate: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ windowScene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        NotificationCenter.default.post(name: QuickAction.notification, object: item.type)
+        completionHandler(true)
     }
 }
 
@@ -37,12 +74,37 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// SirisOS itself, in a web view (0.2.0). Made once and kept, so switching away doesn't reload it.
+    lazy var web = WebShell(api: api) { [weak self] in
+        Task { @MainActor in await self?.lostPairing() }
+    }
+
     func start() async {
         paired = await api.isPaired
         server = await api.credentials?.server.host ?? ""
         watch.activate()
+        QuickAction.install()
         await checkVersions()
         await flush()
+        await syncWatch()
+    }
+
+    /// Back in the app: send anything waiting, and give the Watch today's plan.
+    func cameBack() async {
+        if paired { await web.renew() }
+        await flush()
+        await syncWatch()
+    }
+
+    /// Today's SirisGym plan to the Watch, without opening the SirisGym screen (0.2.0).
+    func syncWatch() async {
+        guard await api.isPaired else { return }
+        guard let overview = try? await api.gymOverview() else { return }
+        if let active = overview.active, let plan = try? await api.gymPlan(routine: active.routine, day: active.next_day) {
+            watch.send(plan: plan, unit: overview.settings.unit)
+        } else {
+            watch.send(plan: nil, unit: overview.settings.unit)
+        }
     }
 
     /// Ask the server for its version, and whether a newer SirisOS is on GitHub.
@@ -69,6 +131,7 @@ final class AppModel: ObservableObject {
         self.server = creds.server.host ?? ""
         paired = true
         await checkVersions()
+        await syncWatch()
     }
 
     func forget() async {
@@ -102,17 +165,66 @@ final class AppModel: ObservableObject {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @State private var showingNative = false
 
     var body: some View {
-        if model.paired {
-            TabView {
-                NavigationStack { GymView() }
-                    .tabItem { Label("SirisGym", systemImage: "dumbbell") }
-                NavigationStack { SettingsView() }
-                    .tabItem { Label("Settings", systemImage: "gearshape") }
+        Group {
+            if model.paired {
+                SirisOSScreen(web: model.web, showNative: { showingNative = true })
+                    .sheet(isPresented: $showingNative) { NativeScreens() }
+            } else {
+                NavigationStack { PairView() }
             }
-        } else {
-            NavigationStack { PairView() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { note in
+            if note.object as? String == QuickAction.native, model.paired { showingNative = true }
+        }
+        .onAppear {
+            if QuickAction.pending == QuickAction.native, model.paired { showingNative = true }
+            QuickAction.pending = nil
+        }
+    }
+}
+
+/// SirisOS, full screen. If it can't be reached, say why, with a way to try again or open the app's own screens.
+struct SirisOSScreen: View {
+    @ObservedObject var web: WebShell
+    let showNative: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            WebShellView(shell: web).ignoresSafeArea()
+            switch web.state {
+            case .loading:
+                ProgressView().tint(.white)
+            case .failed(let why):
+                ContentUnavailableView {
+                    Label("Can't reach SirisOS", systemImage: "wifi.exclamationmark")
+                } description: {
+                    Text("\(why)\n\nAway from home, connect your VPN first.")
+                } actions: {
+                    Button("Try again") { Task { await web.load() } }.buttonStyle(.borderedProminent)
+                    Button("SirisGym and settings", action: showNative)
+                }
+                .background(Color.black)
+                .environment(\.colorScheme, .dark)
+            case .ready:
+                EmptyView()
+            }
+        }
+        .task { await web.load() }
+    }
+}
+
+/// The app's own screens: SirisGym (the plan for the Watch, the outbox) and Settings.
+struct NativeScreens: View {
+    var body: some View {
+        TabView {
+            NavigationStack { GymView() }
+                .tabItem { Label("SirisGym", systemImage: "dumbbell") }
+            NavigationStack { SettingsView() }
+                .tabItem { Label("Settings", systemImage: "gearshape") }
         }
     }
 }

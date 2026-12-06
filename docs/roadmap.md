@@ -7,7 +7,11 @@
 - [x] Watch: HealthKit workout, live heart rate, sets on the Crown, rest timer and haptic, finish to the iPhone (0.1.0)
 - [x] SirisOS server: pairing codes and device keys (SirisOS 12.21.0)
 - [x] Version handshake with SirisOS, the daily SirisOS check, Xcode Cloud script (0.1.0)
-- [ ] First build on the Mac and on the devices; Xcode Cloud workflow to TestFlight
+- [x] First build on the Mac and on Brad's iPhone (0.1.1)
+- [x] The whole of SirisOS in the app: the web app in a web view, signed in by the device (0.2.0, SirisOS 12.23)
+- [ ] Xcode Cloud workflow to TestFlight (needs the paid Apple Developer Program)
+- [ ] iPhone: Apple Health read natively and synced to SirisOS in the background
+- [ ] iPhone: Siri and Shortcuts (App Intents): add a task, log a habit, today's brief
 - [x] App icons (0.1.2)
 - [ ] Watch: warm-up sets, supersets, swaps and the exercise's cues; "how many more could you have done?"
 - [ ] Watch: recover a workout after the app is killed (HealthKit workout recovery)

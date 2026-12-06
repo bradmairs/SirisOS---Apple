@@ -36,8 +36,15 @@ public struct URLSessionTransport: HTTPTransport {
 struct SessionToken: Decodable {
     let access_token: String
     let expires_in: Int
+    let username: String?
     let server_version: String?  // SirisOS 12.22+
     let app_min_version: String?
+}
+
+/// A session for the SirisOS web app shown inside the iPhone app (SirisOS 12.23): the token and the user it signs in.
+public struct WebSession: Equatable, Sendable {
+    public let token: String
+    public let user: String
 }
 
 struct ClaimResponse: Decodable {
@@ -46,6 +53,7 @@ struct ClaimResponse: Decodable {
     let key: String
     let access_token: String
     let expires_in: Int
+    let username: String?
     let server_version: String?
     let app_min_version: String?
 }
@@ -59,6 +67,7 @@ public actor APIClient {
     private let store: CredentialStore
     private let transport: HTTPTransport
     private var token: (value: String, until: Date)?
+    private var username: String?
     private let now: @Sendable () -> Date
     private let appVersion: String
 
@@ -104,13 +113,25 @@ public actor APIClient {
         try store.save(credentials)
         serverInfo = ServerInfo(serverVersion: claim.server_version, appMinVersion: claim.app_min_version, appVersion: appVersion)
         token = (claim.access_token, now().addingTimeInterval(TimeInterval(claim.expires_in - 60)))
+        username = claim.username
         return credentials
+    }
+
+    /// A session for the web app in the iPhone app. `fresh` gets a new one even if the current one hasn't run out:
+    /// the web app asks for that when SirisOS said its session was no good.
+    public func webSession(fresh: Bool = false) async throws -> WebSession {
+        guard let credentials = store.load() else { throw APIError.notPaired }
+        if fresh { token = nil }
+        let value = try await session(credentials)
+        if username == nil { token = nil; _ = try await session(credentials) }  // the claim's session came from an older server
+        return WebSession(token: token?.value ?? value, user: username ?? "")
     }
 
     /// Forget the pairing on this device (SirisOS still lists it until it's unpaired there).
     public func forget() {
         store.clear()
         token = nil
+        username = nil
         serverInfo = ServerInfo(appVersion: appVersion)
     }
 
@@ -140,6 +161,7 @@ public actor APIClient {
             let fresh = try Self.decoder.decode(SessionToken.self, from: data)
             serverInfo = ServerInfo(serverVersion: fresh.server_version, appMinVersion: fresh.app_min_version, appVersion: appVersion)
             token = (fresh.access_token, now().addingTimeInterval(TimeInterval(fresh.expires_in - 60)))
+            if let name = fresh.username { username = name }
             return fresh.access_token
         } catch APIError.server(401, _) {
             throw APIError.unpaired
