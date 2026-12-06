@@ -56,6 +56,30 @@ open SirisOS.xcodeproj
 
 Run `xcodegen` again after pulling changes that add files. The `.xcodeproj` isn't committed.
 
+## Shipping: TestFlight through Xcode Cloud (one-time setup)
+
+Once this is set up, every merge to `main` builds both apps and sends them to TestFlight, and your iPhone updates
+the app just as `make update` updates the server.
+
+1. **In App Store Connect** (appstoreconnect.apple.com → Apps → +), add a new app:
+   - bundle ID `com.bradmairs.sirisos`; Xcode can register it the first time you run on your phone;
+   - the name can be anything for now, since it's never shown publicly.
+2. **In Xcode**, with the project open: Product → Xcode Cloud → Create Workflow, and pick the SirisOS app.
+   - Let it connect to GitHub, and grant it this repo.
+   - **Start condition:** changes to the `main` branch.
+   - **Action:** Archive the `SirisOS` scheme, for iOS.
+   - **Post-action:** TestFlight (Internal Testing), to a group with you in it.
+3. Install TestFlight on your iPhone, accept the invite, and turn on automatic updates.
+
+Xcode Cloud runs `ci_scripts/ci_post_clone.sh`, which makes the project from `project.yml` and uses Xcode Cloud's build
+number. The developer program includes 25 hours of Xcode Cloud a month, which is plenty for this.
+
+## Staying in step with SirisOS
+
+- **Versions:** the app tells the server its version, and the server answers with its own (SirisOS 12.22). If either is behind, the app says which to update; SirisOS → Security shows each device's app version.
+- **The contract:** SirisOS's `test_apple_contract.py` stops any session from breaking the routes the app uses.
+- **New server features:** they go on SirisOS's "For the app" list (`docs/apple-app.md`). A daily workflow here opens an issue when SirisOS moves on (`SERVER_VERSION` is what the app last caught up with).
+
 **Tests:** `swift test --package-path Packages/SirisKit`. CI (GitHub Actions, macOS) runs these
 tests and builds both apps for the simulator on every pull request.
 

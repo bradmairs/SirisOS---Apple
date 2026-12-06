@@ -6,7 +6,8 @@
 - [x] iPhone: pairing, today's SirisGym plan, outbox, settings (0.1.0)
 - [x] Watch: HealthKit workout, live heart rate, sets on the Crown, rest timer and haptic, finish to the iPhone (0.1.0)
 - [x] SirisOS server: pairing codes and device keys (SirisOS 12.21.0)
-- [ ] First build on the Mac and on the devices; TestFlight
+- [x] Version handshake with SirisOS, the daily SirisOS check, Xcode Cloud script (0.1.0)
+- [ ] First build on the Mac and on the devices; Xcode Cloud workflow to TestFlight
 - [ ] App icons
 - [ ] Watch: warm-up sets, supersets, swaps and the exercise's cues; "how many more could you have done?"
 - [ ] Watch: recover a workout after the app is killed (HealthKit workout recovery)

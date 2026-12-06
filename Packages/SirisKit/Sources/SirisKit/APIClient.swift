@@ -36,6 +36,8 @@ public struct URLSessionTransport: HTTPTransport {
 struct SessionToken: Decodable {
     let access_token: String
     let expires_in: Int
+    let server_version: String?  // SirisOS 12.22+
+    let app_min_version: String?
 }
 
 struct ClaimResponse: Decodable {
@@ -44,6 +46,8 @@ struct ClaimResponse: Decodable {
     let key: String
     let access_token: String
     let expires_in: Int
+    let server_version: String?
+    let app_min_version: String?
 }
 
 /// The SirisOS API for a paired device.
@@ -56,14 +60,34 @@ public actor APIClient {
     private let transport: HTTPTransport
     private var token: (value: String, until: Date)?
     private let now: @Sendable () -> Date
+    private let appVersion: String
+
+    /// The versions the server gave at the last sign-in.
+    public private(set) var serverInfo: ServerInfo
 
     public static let decoder = JSONDecoder()
     public static let encoder = JSONEncoder()
 
-    public init(store: CredentialStore, transport: HTTPTransport = URLSessionTransport(), now: @escaping @Sendable () -> Date = Date.init) {
+    public init(store: CredentialStore, transport: HTTPTransport = URLSessionTransport(), appVersion: String = Compatibility.appVersion,
+                now: @escaping @Sendable () -> Date = Date.init) {
         self.store = store
         self.transport = transport
+        self.appVersion = appVersion
+        self.serverInfo = ServerInfo(appVersion: appVersion)
         self.now = now
+    }
+
+    /// Sign in now (if needed) and return what the server says about versions.
+    public func refreshServerInfo() async throws -> ServerInfo {
+        guard let credentials = store.load() else { throw APIError.notPaired }
+        token = nil
+        _ = try await session(credentials)
+        return serverInfo
+    }
+
+    /// SirisOS's own check for a newer version on GitHub.
+    public func serverUpdates() async throws -> ServerUpdates {
+        try await get("/api/v1/updates")
     }
 
     public var isPaired: Bool { store.load() != nil }
@@ -73,11 +97,12 @@ public actor APIClient {
     @discardableResult
     public func pair(server typed: String, code: String, name: String, platform: String) async throws -> Credentials {
         let server = try ServerAddress.normalise(typed)
-        let body = try Self.encoder.encode(["code": code, "name": name, "platform": platform])
+        let body = try Self.encoder.encode(["code": code, "name": name, "platform": platform, "app_version": appVersion])
         let data = try await raw(server, "POST", "/api/v1/devices/claim", body: body, bearer: nil)
         let claim = try Self.decoder.decode(ClaimResponse.self, from: data)
         let credentials = Credentials(server: server, deviceKey: claim.key, deviceID: claim.device.id, deviceName: claim.device.name)
         try store.save(credentials)
+        serverInfo = ServerInfo(serverVersion: claim.server_version, appMinVersion: claim.app_min_version, appVersion: appVersion)
         token = (claim.access_token, now().addingTimeInterval(TimeInterval(claim.expires_in - 60)))
         return credentials
     }
@@ -86,6 +111,7 @@ public actor APIClient {
     public func forget() {
         store.clear()
         token = nil
+        serverInfo = ServerInfo(appVersion: appVersion)
     }
 
     public func get<T: Decodable>(_ path: String, as type: T.Type = T.self) async throws -> T {
@@ -108,10 +134,11 @@ public actor APIClient {
 
     private func session(_ credentials: Credentials) async throws -> String {
         if let token, token.until > now() { return token.value }
-        let body = try Self.encoder.encode(["key": credentials.deviceKey])
+        let body = try Self.encoder.encode(["key": credentials.deviceKey, "app_version": appVersion])
         do {
             let data = try await raw(credentials.server, "POST", "/api/v1/devices/session", body: body, bearer: nil)
             let fresh = try Self.decoder.decode(SessionToken.self, from: data)
+            serverInfo = ServerInfo(serverVersion: fresh.server_version, appMinVersion: fresh.app_min_version, appVersion: appVersion)
             token = (fresh.access_token, now().addingTimeInterval(TimeInterval(fresh.expires_in - 60)))
             return fresh.access_token
         } catch APIError.server(401, _) {

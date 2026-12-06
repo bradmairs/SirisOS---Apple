@@ -27,19 +27,23 @@ final class FakeServer: HTTPTransport, @unchecked Sendable {
 }
 
 final class APIClientTests: XCTestCase {
-    let claimed = #"{"device":{"id":"d1","name":"iPhone"},"key":"sdk_abc","access_token":"t1","expires_in":3600,"username":"brad"}"#
+    let claimed = #"{"device":{"id":"d1","name":"iPhone"},"key":"sdk_abc","access_token":"t1","expires_in":3600,"username":"brad","server_version":"12.22.0","app_min_version":"0.1.0"}"#
 
     func testPairsAndUsesTheSession() async throws {
         let server = FakeServer()
         server.on("/api/v1/devices/claim", (200, claimed))
         server.on("/api/v1/auth/me", (200, #"{"username":"brad"}"#))
         let store = MemoryCredentialStore()
-        let api = APIClient(store: store, transport: server)
+        let api = APIClient(store: store, transport: server, appVersion: "0.1.0")
 
         let creds = try await api.pair(server: "sirisos.home", code: "abcd-efgh", name: "iPhone", platform: "ios")
         XCTAssertEqual(creds.server.absoluteString, "https://sirisos.home")
         XCTAssertEqual(store.load()?.deviceKey, "sdk_abc")
         XCTAssertEqual(server.body(0)["code"] as? String, "abcd-efgh")
+        XCTAssertEqual(server.body(0)["app_version"] as? String, "0.1.0", "the server learns the app's version")
+        let info = await api.serverInfo
+        XCTAssertEqual(info.serverVersion, "12.22.0")
+        XCTAssertEqual(info.verdict, .fine)
 
         let me: [String: String] = try await api.get("/api/v1/auth/me")
         XCTAssertEqual(me["username"], "brad")

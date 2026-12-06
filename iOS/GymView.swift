@@ -13,6 +13,9 @@ struct GymView: View {
 
     var body: some View {
         List {
+            if let compatibility = model.compatibility {
+                Section { Label(compatibility, systemImage: "arrow.triangle.2.circlepath").foregroundStyle(.orange) }
+            }
             if let problem {
                 Section { Text(problem).foregroundStyle(.red) }
             }

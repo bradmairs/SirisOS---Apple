@@ -1,4 +1,5 @@
 import SwiftUI
+import SirisKit
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
@@ -10,8 +11,18 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("Server") {
+            Section {
                 LabeledContent("Address", value: model.server)
+                LabeledContent("SirisOS", value: model.serverVersion ?? "…")
+                if let update = model.serverUpdate, update.newer, let latest = update.latest {
+                    Label("SirisOS \(latest) is out. Update the server (Update now in SirisOS, or make update).", systemImage: "arrow.down.circle")
+                        .foregroundStyle(.orange)
+                }
+            } header: {
+                Text("Server")
+            }
+            if let compatibility = model.compatibility {
+                Section { Text(compatibility).foregroundStyle(.orange) }
             }
             Section {
                 Button("Unpair this iPhone", role: .destructive) { confirming = true }
@@ -19,7 +30,10 @@ struct SettingsView: View {
                 Text("Also unpair it in SirisOS → Security, so its key stops working there too.")
             }
             Section {
-                LabeledContent("Version", value: version)
+                LabeledContent("App", value: version)
+                Button("Check versions") { Task { await model.checkVersions() } }
+            } footer: {
+                Text("New app builds arrive through TestFlight.")
             }
         }
         .navigationTitle("Settings")
