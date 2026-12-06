@@ -20,6 +20,8 @@ final class WebShell: NSObject, ObservableObject {
     private let api: APIClient
     private let onUnpaired: () -> Void
     private var server: URL?
+    /// 0.5.0: the web app changed the SirisGym workout in progress (`{type: "gym"}`).
+    var onGymChange: (() -> Void)?
 
     init(api: APIClient, onUnpaired: @escaping () -> Void) {
         self.api = api
@@ -69,6 +71,12 @@ final class WebShell: NSObject, ObservableObject {
     func open(path: String) {
         guard let server, let url = URL(string: path, relativeTo: server), isSirisOS(url) else { return }
         webView.load(URLRequest(url: url))
+    }
+
+    /// Run a line of JavaScript in SirisOS's page (0.5.0: live heart rate, "look at the workout now").
+    func run(_ script: String) {
+        guard state == .ready, isSirisOS(webView.url) else { return }
+        webView.evaluateJavaScript(script, completionHandler: nil)
     }
 
     /// Keep the page on a current session: when the app comes back, and every few minutes while it's open. Only asks
@@ -143,7 +151,16 @@ extension WebShell: WKScriptMessageHandlerWithReply {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame, isSirisOS(message.frameInfo.request.url),
-              let body = message.body as? [String: Any], body["type"] as? String == "session" else {
+              let body = message.body as? [String: Any], let type = body["type"] as? String else {
+            replyHandler(nil, nil)
+            return
+        }
+        if type == "gym" {
+            onGymChange?()
+            replyHandler(nil, nil)
+            return
+        }
+        guard type == "session" else {
             replyHandler(nil, nil)
             return
         }
@@ -177,6 +194,40 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
             if isSirisOS(url) { webView.load(action.request) } else { UIApplication.shared.open(url) }
         }
         return nil
+    }
+
+    // 0.5.0: the web app's "Discard this workout?" and "Finish anyway?" are JavaScript confirms. A web view shows
+    // none unless these are here (it answers "no" by itself), so neither button did anything.
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor @Sendable () -> Void) {
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+        present(alert) { completionHandler() }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor @Sendable (Bool) -> Void) {
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+        present(alert) { completionHandler(false) }
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor @Sendable (String?) -> Void) {
+        let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
+        alert.addTextField { $0.text = defaultText }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
+        alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak alert] _ in completionHandler(alert?.textFields?.first?.text ?? "") })
+        present(alert) { completionHandler(nil) }
+    }
+
+    /// Over whatever's on top (the live workout screen, a sheet). `otherwise` answers if there's nowhere to show it.
+    private func present(_ alert: UIAlertController, otherwise: () -> Void) {
+        var top = webView.window?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        guard let top else { otherwise(); return }
+        top.present(alert, animated: true)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

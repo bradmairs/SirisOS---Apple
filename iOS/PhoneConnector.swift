@@ -27,6 +27,18 @@ final class PhoneConnector: NSObject, WCSessionDelegate {
         try? WCSession.default.updateApplicationContext(context)
     }
 
+    /// 0.5.0: to the Watch now, if it's in reach. "It's over" is queued otherwise, so the Watch hears when it's back.
+    func send(_ message: [String: Any], queueIfUnreachable: Bool = true) {
+        guard !message.isEmpty, WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        if WCSession.default.isReachable {
+            WCSession.default.sendMessage(message, replyHandler: nil) { _ in
+                if queueIfUnreachable, message[WatchMessage.endKey] != nil { WCSession.default.transferUserInfo(message) }
+            }
+        } else if queueIfUnreachable, message[WatchMessage.endKey] != nil {
+            WCSession.default.transferUserInfo(message)
+        }
+    }
+
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         if activationState == .activated, let context = waitingContext {
             waitingContext = nil

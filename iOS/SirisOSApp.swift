@@ -19,6 +19,7 @@ struct SirisOSApp: App {
                         Task { await model.cameBack() }
                     }
                     if now == .background {
+                        model.gymSync.stop()
                         AppLock.shared.wentAway()
                         Notifier.shared.scheduleRefresh()
                     }
@@ -100,9 +101,16 @@ final class AppModel: ObservableObject {
     }
 
     /// SirisOS itself, in a web view (0.2.0). Made once and kept, so switching away doesn't reload it.
-    lazy var web = WebShell(api: api) { [weak self] in
-        Task { @MainActor in await self?.lostPairing() }
-    }
+    lazy var web: WebShell = {
+        let shell = WebShell(api: api) { [weak self] in
+            Task { @MainActor in await self?.lostPairing() }
+        }
+        shell.onGymChange = { [weak self] in self?.gymSync.lookSoon() }
+        return shell
+    }()
+
+    /// 0.5.0: the SirisGym workout in progress, the same on the Watch and in SirisOS.
+    lazy var gymSync = GymSync(api: api, watch: watch, model: self)
 
     func start() async {
         paired = await api.isPaired
@@ -112,11 +120,12 @@ final class AppModel: ObservableObject {
         await checkVersions()
         await flush()
         await syncWatch()
+        if paired { gymSync.start() }
     }
 
     /// Back in the app: send anything waiting, give the Watch today's plan, and send Apple Health.
     func cameBack() async {
-        if paired { await web.renew() }
+        if paired { await web.renew(); gymSync.start() }
         await flush()
         await syncWatch()
         await HealthSync.shared.syncIfDue()
@@ -178,10 +187,20 @@ final class AppModel: ObservableObject {
     func receiveLive(_ message: [String: Any]) {
         let before = live.workout?.id
         live.receive(message)
-        if let now = live.workout?.id, now != before, paired { showingLive = true }
+        guard paired else { return }
+        // The live screen opens for a workout started on the Watch. One started on the phone is already on screen
+        // there (the pill at the bottom still opens the live screen).
+        if let now = live.workout?.id, now != before, gymSync.doc?.id != now { showingLive = true }
+        gymSync.received(message)
     }
 
     func received(_ session: GymSession) async {
+        // 0.5.0: saved as the workout SirisOS has in progress, with the Watch's sets ticked. With no signal (or an
+        // older SirisOS) it waits in the outbox as the Watch's own copy, as before.
+        if await gymSync.save(session) {
+            notice = "Workout saved to SirisGym."
+            return
+        }
         await outbox.add(session)
         await flush()
     }
