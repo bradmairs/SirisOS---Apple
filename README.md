@@ -45,7 +45,7 @@ One-time setup:
 Then:
 
 ```bash
-git clone https://github.com/bradmairs/SirisOS-Apple && cd SirisOS-Apple
+git clone https://github.com/bradmairs/SirisOS---Apple && cd SirisOS---Apple
 xcodegen                      # makes SirisOS.xcodeproj from project.yml
 open SirisOS.xcodeproj
 ```
