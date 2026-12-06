@@ -16,9 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          xcodebuild -version
+        # The runner's default Xcode: it has the iOS and watchOS simulators installed.
+        run: xcodebuild -version
       - name: SirisKit tests
         run: swift test --package-path Packages/SirisKit
       - name: Generate the project

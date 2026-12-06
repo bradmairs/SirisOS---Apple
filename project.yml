@@ -70,8 +70,7 @@ schemes:
   SirisOS:
     build:
       targets:
-        SirisOS: all
-        SirisGymWatch: all
+        SirisOS: all  # the Watch app builds too, as an embedded dependency
   SirisGymWatch:
     build:
       targets:
