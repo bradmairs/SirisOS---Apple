@@ -14,6 +14,10 @@ public struct LiveWorkoutFeed: Equatable, Sendable {
 
     public private(set) var workout: Workout?
     public private(set) var heartRate: Double = 0
+    /// Active calories so far, as Apple works them out for a strength workout (0.5.0).
+    public private(set) var energy: Double = 0
+    /// How the last workout ended on the Watch: "finished" or "discarded".
+    public private(set) var endedHow: String?
     public private(set) var beats: [Beat] = []
     /// When the Watch was last heard from: after `quietAfter` the screen says it's out of reach.
     public private(set) var heardAt: Date?
@@ -42,6 +46,7 @@ public struct LiveWorkoutFeed: Equatable, Sendable {
             if workout?.id != w.id {  // a new workout: start the line again
                 beats = []
                 ended = nil
+                energy = 0
             }
             workout = w
             handled = true
@@ -56,9 +61,15 @@ public struct LiveWorkoutFeed: Equatable, Sendable {
             }
             handled = true
         }
+        if let kcal = message[WatchMessage.energyKey] as? Double, kcal >= 0 {
+            let id = message[WatchMessage.liveIDKey] as? String
+            if id == nil || id == workout?.id { energy = kcal }
+            handled = true
+        }
         if let id = message[WatchMessage.liveEndedKey] as? String {
             if workout?.id == id {
-                ended = workout
+                endedHow = message[WatchMessage.howKey] as? String ?? ActiveEnd.finished.rawValue
+                ended = endedHow == ActiveEnd.discarded.rawValue ? nil : workout
                 workout = nil
                 heartRate = 0
             }
@@ -78,21 +89,38 @@ extension WatchMessage {
     public static let liveEndedKey = "liveEnded"
     public static let heartRateKey = "hr"
     public static let atKey = "at"
+    public static let energyKey = "kcal"
+    public static let howKey = "how"
+    /// iPhone → Watch (0.5.0): the workout as SirisOS has it, and "it's over".
+    public static let remoteKey = "remoteWorkout"
+    public static let endKey = "endWorkout"
 
     /// The workout as it stands, with the heart rate.
-    public static func live(_ workout: Workout, heartRate: Double, at: Date) -> [String: Any] {
+    public static func live(_ workout: Workout, heartRate: Double, energy: Double = 0, at: Date) -> [String: Any] {
         var message: [String: Any] = [liveIDKey: workout.id, atKey: at.timeIntervalSince1970]
         if let data = encode(workout) { message[liveKey] = data }
         if heartRate > 0 { message[heartRateKey] = heartRate }
+        if energy > 0 { message[energyKey] = energy }
         return message
     }
 
-    /// Just the heart rate, between changes.
-    public static func beat(_ bpm: Double, workoutID: String, at: Date) -> [String: Any] {
-        [heartRateKey: bpm, liveIDKey: workoutID, atKey: at.timeIntervalSince1970]
+    /// Just the heart rate and calories, between changes.
+    public static func beat(_ bpm: Double, energy: Double = 0, workoutID: String, at: Date) -> [String: Any] {
+        var message: [String: Any] = [heartRateKey: bpm, liveIDKey: workoutID, atKey: at.timeIntervalSince1970]
+        if energy > 0 { message[energyKey] = energy }
+        return message
     }
 
-    public static func ended(_ workoutID: String) -> [String: Any] { [liveEndedKey: workoutID] }
+    public static func ended(_ workoutID: String, how: ActiveEnd = .finished) -> [String: Any] { [liveEndedKey: workoutID, howKey: how.rawValue] }
+
+    /// iPhone → Watch: show this (a workout started or changed on the phone).
+    public static func remote(_ workout: Workout) -> [String: Any] {
+        guard let data = encode(workout) else { return [:] }
+        return [remoteKey: data]
+    }
+
+    /// iPhone → Watch: it was finished or discarded on the phone.
+    public static func end(_ workoutID: String, how: ActiveEnd) -> [String: Any] { [endKey: workoutID, howKey: how.rawValue] }
 }
 
 extension Workout {

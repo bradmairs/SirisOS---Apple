@@ -176,6 +176,15 @@ public enum GymTime {
         f.formatOptions = [.withInternetDateTime]
         return f.string(from: date)
     }
+
+    /// Back from a stamp. The web app's have milliseconds ("…07:00:00.123Z"), the Watch's don't.
+    public static func date(_ stamp: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: stamp) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: stamp)
+    }
 }
 
 public enum GymFormat {

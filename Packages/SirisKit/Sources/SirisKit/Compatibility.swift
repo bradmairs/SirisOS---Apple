@@ -6,7 +6,7 @@ import Foundation
 /// version when the app signs in (SirisOS 12.22). SirisOS's docs/apple-app.md has the rules.
 public enum Compatibility {
     /// The oldest SirisOS this app works with. Raise it when the app starts using something newer on the server.
-    public static let minimumServer = "12.25.0"  // notifications for the app (GET /api/v1/push/app/collect)
+    public static let minimumServer = "12.26.0"  // the SirisGym workout in progress, shared (/api/v1/gym/active)
 
     /// This app's version (CFBundleShortVersionString), "0.0.0" in tests.
     public static var appVersion: String {

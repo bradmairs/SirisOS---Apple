@@ -17,6 +17,9 @@ public struct Workout: Codable, Sendable, Equatable {
     public private(set) var exerciseIndex: Int = 0
     public private(set) var rest: Rest?
     public private(set) var endedAt: Date?
+    /// How many times it's been changed on the Watch itself (0.5.0): a set ticked or undone. The iPhone uses it to
+    /// tell a change made here from this Watch repeating what it was sent.
+    public private(set) var edits: Int?
 
     /// Start from a plan, or empty (exercises are added as you go).
     public init(id: String = UUID().uuidString.lowercased(), plan: GymPlan?, startedAt: Date) {
@@ -24,6 +27,32 @@ public struct Workout: Codable, Sendable, Equatable {
         self.plan = plan
         self.startedAt = startedAt
         self.entries = (plan?.exercises ?? []).map { EntryLog(exercise: $0.exercise, group: $0.group) }
+    }
+
+    /// The workout as the iPhone sends it (0.5.0): started on the phone, or changed there.
+    public init(id: String, plan: GymPlan?, startedAt: Date, entries: [EntryLog], rest: Rest?) {
+        self.id = id
+        self.plan = plan
+        self.startedAt = startedAt
+        self.entries = entries
+        self.rest = rest
+        self.exerciseIndex = Self.firstUnfinished(plan?.exercises ?? [], entries)
+    }
+
+    private static func firstUnfinished(_ exercises: [PlanExercise], _ entries: [EntryLog]) -> Int {
+        exercises.indices.first { (entries[safe: $0]?.sets.count ?? 0) < exercises[$0].sets } ?? max(exercises.count - 1, 0)
+    }
+
+    /// Take the iPhone's copy of this workout, staying on the exercise you're on if it's still there and has sets left.
+    public func adopting(_ remote: Workout) -> Workout {
+        var out = remote
+        out.edits = edits
+        if remote.id == id, let here = current?.exercise,
+           let i = remote.exercises.firstIndex(where: { $0.exercise == here }),
+           (remote.entries[safe: i]?.sets.count ?? 0) < remote.exercises[i].sets {
+            out.exerciseIndex = i
+        }
+        return out
     }
 
     public var exercises: [PlanExercise] { plan?.exercises ?? [] }
@@ -40,6 +69,7 @@ public struct Workout: Codable, Sendable, Equatable {
         guard !isFinished, entries.indices.contains(exerciseIndex) else { return }
         let done = exercises[safe: exerciseIndex]
         entries[exerciseIndex].sets.append(SetLog(reps: reps, weight: weight, at: GymTime.stamp(time)))
+        edits = (edits ?? 0) + 1
         if setsDone >= (done?.sets ?? Int.max) {
             guard exerciseIndex + 1 < exercises.count else {
                 rest = nil  // the last set of the workout: nothing to rest for
@@ -57,6 +87,7 @@ public struct Workout: Codable, Sendable, Equatable {
         if setsDone == 0, exerciseIndex > 0 { exerciseIndex -= 1 }
         if entries.indices.contains(exerciseIndex), !entries[exerciseIndex].sets.isEmpty {
             entries[exerciseIndex].sets.removeLast()
+            edits = (edits ?? 0) + 1
         }
         rest = nil
     }

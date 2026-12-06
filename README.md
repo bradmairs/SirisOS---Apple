@@ -24,6 +24,11 @@ the finished workout. So the Watch needs no key, and a workout logged with no si
 - The iPhone keeps it in its outbox until SirisOS answers.
 - SirisOS replaces a workout sent twice, so retrying never counts it twice.
 
+**One workout on both (0.5.0, SirisOS 12.26).** SirisOS keeps the SirisGym workout in progress, and the web app in
+the iPhone app reads and writes it there. The iPhone passes the Watch's side through (`iOS/GymSync.swift`): a
+workout started on either starts on both, a set logged on either shows on both, and finishing or discarding on
+either ends both. Live heart rate and calories from the Watch show on the workout pages.
+
 ## Sign-in: pairing
 
 A native app can't use the web app's passkey on a private home server name, because Apple has to

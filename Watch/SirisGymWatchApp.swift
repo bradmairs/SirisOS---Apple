@@ -1,10 +1,13 @@
 import Combine
+import HealthKit
 import SwiftUI
+import WatchKit
 import SirisKit
 
 @main
 struct SirisGymWatchApp: App {
-    @StateObject private var model = WatchModel()
+    @WKApplicationDelegateAdaptor(WatchDelegate.self) private var delegate
+    @StateObject private var model = WatchModel.shared
 
     var body: some Scene {
         WindowGroup {
@@ -14,9 +17,17 @@ struct SirisGymWatchApp: App {
     }
 }
 
+/// 0.5.0: the iPhone starts SirisGym on the Watch when a workout is started on the phone.
+final class WatchDelegate: NSObject, WKApplicationDelegate {
+    func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
+        Task { @MainActor in await WatchModel.shared.startFromPhone() }
+    }
+}
+
 /// The Watch's state: today's plan from the iPhone, the workout in progress, and its rest haptic.
 @MainActor
 final class WatchModel: ObservableObject {
+    static let shared = WatchModel()
     @Published var plan: GymPlan?
     @Published var unit = "kg"
     @Published var workout: Workout? { didSet { saveWorkout(); sendLive() } }
@@ -29,15 +40,32 @@ final class WatchModel: ObservableObject {
     private var beats: AnyCancellable?
     private var lastBeatSent = Date.distantPast
     private let defaults = UserDefaults.standard
+    private var waitingForPhone: Task<Void, Never>?
+    /// The last workout ended here, so the iPhone can't start it again if it missed the news.
+    private var lastEnded: (id: String, how: ActiveEnd)? {
+        get {
+            guard let id = defaults.string(forKey: "ended.id"), let how = defaults.string(forKey: "ended.how").flatMap(ActiveEnd.init(rawValue:)) else { return nil }
+            return (id, how)
+        }
+        set {
+            defaults.set(newValue?.id, forKey: "ended.id")
+            defaults.set(newValue?.how.rawValue, forKey: "ended.how")
+        }
+    }
 
-    init() {
+    private init() {
         plan = WatchMessage.decode(GymPlan.self, defaults.data(forKey: WatchMessage.planKey))
         unit = defaults.string(forKey: WatchMessage.unitKey) ?? "kg"
         workout = WatchMessage.decode(Workout.self, defaults.data(forKey: "workout"))
         connector.onContext = { [weak self] plan, unit in
             Task { @MainActor in self?.receive(plan: plan, unit: unit) }
         }
+        connector.onRemote = { [weak self] message in
+            let copy = message
+            Task { @MainActor in await self?.receiveRemote(copy) }
+        }
         connector.activate()
+        if workout != nil { Task { await health.recover() } }  // the app was closed mid-workout
         // The heart rate lives on the workout manager: redraw when it changes.
         healthChanges = health.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         // 0.4.0: heart rate to the iPhone's live screen, every 5 seconds at most.
@@ -52,13 +80,65 @@ final class WatchModel: ObservableObject {
     /// The whole workout to the iPhone, when it changes or the iPhone comes into reach.
     func sendLive() {
         guard let workout else { return }
-        connector.sendLive(WatchMessage.live(workout, heartRate: health.heartRate, at: Date()))
+        connector.sendLive(WatchMessage.live(workout, heartRate: health.heartRate, energy: health.energy, at: Date()))
+    }
+
+    // MARK: From the iPhone (0.5.0)
+
+    /// The iPhone opened SirisGym into a workout: start the Health workout now (that keeps the app running), and
+    /// the workout itself follows. If it never does, nothing is saved.
+    func startFromPhone() async {
+        guard workout == nil, !health.isRunning else { return }
+        await health.requestAuthorization()
+        try? await health.start(at: Date())
+        waitingForPhone?.cancel()
+        waitingForPhone = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 45_000_000_000)
+            guard !Task.isCancelled, let self, self.workout == nil else { return }
+            await self.health.end(at: Date(), save: false)
+        }
+    }
+
+    func receiveRemote(_ message: [String: Any]) async {
+        if let id = message[WatchMessage.endKey] as? String {
+            await endFromPhone(id, how: ActiveEnd(rawValue: message[WatchMessage.howKey] as? String ?? "") ?? .finished)
+            return
+        }
+        guard let remote = WatchMessage.decode(Workout.self, message[WatchMessage.remoteKey]) else { return }
+        if let ended = lastEnded, ended.id == remote.id {  // already ended here: say so again
+            connector.sendLive(WatchMessage.ended(ended.id, how: ended.how))
+            return
+        }
+        waitingForPhone?.cancel()
+        if let mine = workout {
+            workout = mine.adopting(remote)  // changed on the phone: show it, staying on this exercise
+            scheduleRestHaptic()
+        } else {
+            finished = nil
+            workout = remote  // started on the phone
+            await health.requestAuthorization()
+            try? await health.start(at: Date())
+            sendLive()
+        }
+    }
+
+    /// Finished or discarded on the phone. A finished one is saved to Health here; SirisOS already has the workout.
+    private func endFromPhone(_ id: String, how: ActiveEnd) async {
+        guard var done = workout, done.id == id else { return }
+        restHaptic?.cancel()
+        let now = Date()
+        done.finish(at: now)
+        lastEnded = (id, how)
+        workout = nil
+        await health.end(at: now, save: how == .finished)
+        if how == .finished, !done.session.entries.isEmpty { finished = done.session }
+        connector.sendLive(WatchMessage.ended(id, how: how))
     }
 
     private func sendBeat(_ bpm: Double) {
         guard let workout, bpm > 0, Date().timeIntervalSince(lastBeatSent) >= 5 else { return }
         lastBeatSent = Date()
-        connector.sendLive(WatchMessage.beat(bpm, workoutID: workout.id, at: lastBeatSent))
+        connector.sendLive(WatchMessage.beat(bpm, energy: health.energy, workoutID: workout.id, at: lastBeatSent))
     }
 
     func receive(plan: GymPlan?, unit: String?) {
@@ -105,15 +185,19 @@ final class WatchModel: ObservableObject {
         done.finish(at: now)
         await health.end(at: now)
         let session = done.session
+        lastEnded = (done.id, session.entries.isEmpty ? .discarded : .finished)
         if !session.entries.isEmpty { connector.send(session) }
-        connector.sendLive(WatchMessage.ended(done.id))
+        connector.sendLive(WatchMessage.ended(done.id, how: session.entries.isEmpty ? .discarded : .finished))
         finished = session
         workout = nil
     }
 
     func discard() async {
         restHaptic?.cancel()
-        if let id = workout?.id { connector.sendLive(WatchMessage.ended(id)) }
+        if let id = workout?.id {
+            lastEnded = (id, .discarded)
+            connector.sendLive(WatchMessage.ended(id, how: .discarded))
+        }
         await health.end(at: Date(), save: false)
         workout = nil
     }

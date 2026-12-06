@@ -129,6 +129,13 @@ private struct HeartCard: View {
                 Text("bpm").foregroundStyle(Siris.ink3)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
+                    // 0.5.0: active calories, as Apple counts them for a strength workout on the Watch
+                    if feed.energy > 0 {
+                        Label("\(Int(feed.energy.rounded())) kcal", systemImage: "flame.fill")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Siris.warning)
+                            .contentTransition(.numericText())
+                    }
                     if let avg = feed.averageHeartRate { Text("avg \(Int(avg))") }
                     if let top = feed.maxHeartRate { Text("max \(Int(top))") }
                 }
@@ -288,6 +295,11 @@ struct LivePill: View {
                     if model.live.heartRate > 0 {
                         Label("\(Int(model.live.heartRate))", systemImage: "heart.fill")
                             .foregroundStyle(Siris.zone(model.live.heartRate))
+                            .monospacedDigit()
+                    }
+                    if model.live.energy > 0 {
+                        Label("\(Int(model.live.energy.rounded()))", systemImage: "flame.fill")
+                            .foregroundStyle(Siris.warning)
                             .monospacedDigit()
                     }
                     Text(workout.startedAt, style: .timer).monospacedDigit().foregroundStyle(Siris.accent)

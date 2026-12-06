@@ -27,6 +27,16 @@ final class WatchConnector: NSObject, WCSessionDelegate {
     }
 
     var onReachable: (() -> Void)?
+    /// 0.5.0: from the iPhone: the workout as SirisOS has it (started or changed on the phone), or "it's over".
+    var onRemote: (([String: Any]) -> Void)?
+
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        onRemote?(message)
+    }
+
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        onRemote?(userInfo)
+    }
 
     func sessionReachabilityDidChange(_ session: WCSession) {
         if session.isReachable { onReachable?() }

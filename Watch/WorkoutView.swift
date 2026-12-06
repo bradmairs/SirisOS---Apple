@@ -31,7 +31,7 @@ struct SetView: View {
     var body: some View {
         if let workout = model.workout {
             if let rest = workout.rest, rest.until > Date() {
-                RestView(rest: rest, heartRate: model.health.heartRate)
+                RestView(rest: rest, heartRate: model.health.heartRate, energy: model.health.energy)
             } else if let ex = workout.current {
                 content(workout, ex)
             } else {
@@ -49,7 +49,7 @@ struct SetView: View {
             HStack(alignment: .firstTextBaseline) {
                 SetDots(done: workout.setsDone, of: ex.sets)
                 Spacer()
-                HeartRateLabel(bpm: model.health.heartRate)
+                HeartRateLabel(bpm: model.health.heartRate, energy: model.health.energy)
             }
             Text(ex.name)
                 .font(.system(.headline, design: .rounded))
@@ -132,6 +132,7 @@ struct RestView: View {
     @EnvironmentObject var model: WatchModel
     let rest: Workout.Rest
     let heartRate: Double
+    var energy: Double = 0
     @State private var total: TimeInterval = 90
 
     var body: some View {
@@ -151,7 +152,7 @@ struct RestView: View {
                     Text(timerInterval: Date()...rest.until, countsDown: true)
                         .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(Siris.mint)
-                    HeartRateLabel(bpm: heartRate)
+                    HeartRateLabel(bpm: heartRate, energy: energy)
                 }
             }
             .frame(width: 112, height: 112)
@@ -175,16 +176,27 @@ struct RestView: View {
 
 struct HeartRateLabel: View {
     let bpm: Double
+    /// 0.5.0: active calories so far, beside the heart rate.
+    var energy: Double = 0
 
     var body: some View {
-        if bpm > 0 {
-            HStack(spacing: 2) {
-                Image(systemName: "heart.fill").symbolEffect(.pulse, options: .repeating)
-                Text("\(Int(bpm))").monospacedDigit()
+        HStack(spacing: 6) {
+            if energy >= 1 {
+                HStack(spacing: 1) {
+                    Image(systemName: "flame.fill")
+                    Text("\(Int(energy.rounded()))").monospacedDigit()
+                }
+                .foregroundStyle(Siris.warning)
             }
-            .font(.system(.caption, design: .rounded).weight(.semibold))
-            .foregroundStyle(Siris.zone(bpm))
+            if bpm > 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "heart.fill").symbolEffect(.pulse, options: .repeating)
+                    Text("\(Int(bpm))").monospacedDigit()
+                }
+                .foregroundStyle(Siris.zone(bpm))
+            }
         }
+        .font(.system(.caption, design: .rounded).weight(.semibold))
     }
 }
 
