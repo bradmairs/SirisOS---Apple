@@ -1,8 +1,8 @@
 # SirisOS for iPhone and Apple Watch
 
 The native SirisOS apps: an iPhone app and **SirisGym** on the Apple Watch. They talk to the
-SirisOS server you already run (`bradmairs/SirisOS`). They're private for now, installed through
-TestFlight. The plan is to open them to other people later (see [docs/roadmap.md](docs/roadmap.md)).
+SirisOS server you already run (`bradmairs/SirisOS`). They're built for Brad first, on his iPhone and Watch through TestFlight. Selling them comes later, if
+all goes well (see [docs/roadmap.md](docs/roadmap.md)).
 
 **Version 0.1.0** ([release notes](docs/releases/0.1.0.md)).
 

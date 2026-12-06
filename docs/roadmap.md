@@ -1,6 +1,6 @@
 # Roadmap
 
-## 0.x: private, for Brad (TestFlight)
+## Now: for Brad, on his iPhone and Watch (TestFlight)
 
 - [x] SirisKit: API client, pairing, SirisGym models, workout logic, outbox, tests (0.1.0)
 - [x] iPhone: pairing, today's SirisGym plan, outbox, settings (0.1.0)
@@ -18,7 +18,7 @@
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief
 - [ ] Offline: a local copy of tasks, habits and the gym history (see [offline.md](offline.md))
 
-## 1.0: for other people
+## Later, only if Brad decides to sell it
 
 - [ ] Customisable: each person's own server and integrations (Mealie, Home Assistant and so on), shown only when the server has them set up
 - [ ] A standalone SirisGym that works with no server

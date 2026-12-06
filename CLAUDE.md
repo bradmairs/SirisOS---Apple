@@ -41,8 +41,10 @@ or SirisOS - Cloud). At the start of each session here:
 
 ## Product rules
 
-- **Nothing Brad-specific in the app.** The server, names and integrations come from the server or from pairing, so
-  other people can use it later.
+- **Brad first (his rule since 2026-12-06).** The app is for Brad and his iPhone and Watch. Build what works best for
+  him and his SirisOS. Selling it to other people comes later, only if all goes well, so don't spend effort on
+  generalising, accounts, App Store review or paid features until he asks. Cheap habits that keep that door open
+  are fine: the server address and names come from pairing, not from code.
 - **The Watch never talks to the server.** It goes through the iPhone (see README).
 - **Never write secrets in code or docs.** The device key stays in the Keychain.
 
