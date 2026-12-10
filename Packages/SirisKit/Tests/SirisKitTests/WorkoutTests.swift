@@ -16,7 +16,7 @@ final class WorkoutTests: XCTestCase {
         var w = Workout(id: "w1", plan: plan, startedAt: start)
         XCTAssertEqual(w.current?.exercise, "bench")
         XCTAssertEqual(w.nextWeight, 80)
-        XCTAssertEqual(w.nextReps, 8)
+        XCTAssertEqual(w.nextReps, 6, "the bottom of the range with no last time, as the iPhone starts it")
 
         w.logSet(weight: 80, reps: 8, at: start.addingTimeInterval(60))
         XCTAssertEqual(w.rest?.until, start.addingTimeInterval(180))
@@ -27,7 +27,7 @@ final class WorkoutTests: XCTestCase {
         XCTAssertEqual(w.current?.exercise, "ohp", "moves on after the planned sets")
         XCTAssertEqual(w.rest?.until, start.addingTimeInterval(360), "rests as long as bench asks")
         XCTAssertEqual(w.rest?.next, "Overhead Press, set 1")
-        XCTAssertEqual(w.nextReps, 12, "the top of the range when no reps are suggested")
+        XCTAssertEqual(w.nextReps, 8, "the bottom of the range when there is no last time")
 
         w.logSet(weight: 40, reps: 10, at: start.addingTimeInterval(400))
         XCTAssertNil(w.rest, "no rest after the last set")
@@ -41,6 +41,29 @@ final class WorkoutTests: XCTestCase {
         XCTAssertEqual(s.entries[0].sets.map(\.weight), [80, 77.5])
         XCTAssertEqual(s.entries[0].sets[0].at, GymTime.stamp(start.addingTimeInterval(60)))
         XCTAssertEqual(s.started_at, "2027-01-15T08:00:00Z")
+    }
+
+    /// 0.6.0: each set starts at the numbers the iPhone shows: last session's same set first.
+    func testSetsStartFromLastTimeLikeTheIPhone() {
+        let p = GymPlan(routine: "r1", day: 0, title: "Push: A", gym: "g1", exercises: [
+            PlanExercise(exercise: "bench", name: "Bench Press", sets: 3, reps: "6-8", rest_s: 90,
+                         suggest: .init(weight: 82.5, reps: 8), last: [.init(weight: 80, reps: 8), .init(weight: 80, reps: 7)]),
+        ])
+        var w = Workout(id: "w1", plan: p, startedAt: start)
+        XCTAssertEqual(w.nextWeight, 80)
+        XCTAssertEqual(w.nextReps, 8)
+        w.logSet(weight: 80, reps: 8, at: start)
+        XCTAssertEqual(w.nextWeight, 80)
+        XCTAssertEqual(w.nextReps, 7)
+        w.logSet(weight: 80, reps: 7, at: start)
+        XCTAssertEqual(w.nextWeight, 82.5, "no third set last time: the suggestion")
+        XCTAssertEqual(w.nextReps, 6)
+    }
+
+    func testThePlanDecodesLastTime() throws {
+        let json = #"{"exercise":"bench","name":"Bench","sets":2,"reps":"6-8","rest_s":90,"last":[{"weight":80,"reps":8,"done":true,"type":"normal","rir":2}]}"#
+        let ex = try JSONDecoder().decode(PlanExercise.self, from: Data(json.utf8))
+        XCTAssertEqual(ex.last, [.init(weight: 80, reps: 8)])
     }
 
     func testUndoGoesBackAcrossExercises() {

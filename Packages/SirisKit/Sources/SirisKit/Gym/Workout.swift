@@ -60,9 +60,10 @@ public struct Workout: Codable, Sendable, Equatable {
     public var setsDone: Int { entries.indices.contains(exerciseIndex) ? entries[exerciseIndex].sets.count : 0 }
     public var isFinished: Bool { endedAt != nil }
 
-    /// What to put on the bar for the next set of the current exercise.
-    public var nextWeight: Double? { current?.weight(forSet: setsDone) ?? entries[safe: exerciseIndex]?.sets.last?.weight }
-    public var nextReps: Int { current?.targetReps ?? entries[safe: exerciseIndex]?.sets.last?.reps ?? 10 }
+    /// What to put on the bar for the next set of the current exercise: the same number the iPhone shows (0.6.0),
+    /// last session's set first, then the set just done.
+    public var nextWeight: Double? { current?.startWeight(forSet: setsDone) ?? entries[safe: exerciseIndex]?.sets.last?.weight }
+    public var nextReps: Int { current?.startReps(forSet: setsDone) ?? entries[safe: exerciseIndex]?.sets.last?.reps ?? 10 }
 
     /// Tick a set done. Starts the rest unless that was the last set of the last exercise.
     public mutating func logSet(weight: Double?, reps: Int?, at time: Date) {

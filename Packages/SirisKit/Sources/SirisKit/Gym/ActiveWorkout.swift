@@ -89,7 +89,7 @@ public enum ActiveBridge {
             let last = raw?["last"]?.array ?? []
             for n in 0..<(ex?.sets ?? 0) {
                 let weight = last[safe: n]?["weight"]?.double ?? ex?.weight(forSet: n) ?? last.last?["weight"]?.double
-                let reps = last[safe: n]?["reps"]?.int ?? ex?.targetReps
+                let reps = last[safe: n]?["reps"]?.int ?? ex?.startReps(forSet: n)
                 sets.append(.object(["weight": .null, "reps": .null, "done": .bool(false), "type": .string("normal"),
                                      "hint": .object(["weight": .from(weight), "reps": .from(reps)])]))
             }

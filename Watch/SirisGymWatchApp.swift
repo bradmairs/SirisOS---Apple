@@ -75,6 +75,18 @@ final class WatchModel: ObservableObject {
         connector.onReachable = { [weak self] in
             Task { @MainActor in self?.sendLive() }
         }
+        // 0.6.0: if the Health workout stops while you're still training, start it again, so SirisGym stays on the
+        // screen until you finish.
+        health.onStopped = { [weak self] in
+            Task { @MainActor in await self?.keepOpen() }
+        }
+    }
+
+    /// Start the Health workout again if it isn't running and a workout is going (0.6.0).
+    func keepOpen() async {
+        guard workout != nil, !health.isRunning else { return }
+        await health.requestAuthorization()
+        try? await health.start(at: Date())
     }
 
     /// The whole workout to the iPhone, when it changes or the iPhone comes into reach.

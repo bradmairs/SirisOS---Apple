@@ -62,11 +62,23 @@ public struct PlanExercise: Codable, Sendable, Equatable, Identifiable {
     public var group: String?
     public var suggest: Suggestion?
     public var cues: String?
+    /// Last session's working sets (0.6.0): the iPhone starts each set from these, so the Watch does too.
+    public var last: [LastSet]?
+
+    /// One set from last time: only what the starting numbers need, so any other field the server adds is fine.
+    public struct LastSet: Codable, Sendable, Equatable {
+        public var weight: Double?
+        public var reps: Int?
+        public init(weight: Double? = nil, reps: Int? = nil) {
+            self.weight = weight
+            self.reps = reps
+        }
+    }
 
     public var id: String { exercise }
 
     public init(exercise: String, name: String, sets: Int, reps: String, rest_s: Int, kind: String? = "weight",
-                group: String? = nil, suggest: Suggestion? = nil, cues: String? = nil) {
+                group: String? = nil, suggest: Suggestion? = nil, cues: String? = nil, last: [LastSet]? = nil) {
         self.exercise = exercise
         self.name = name
         self.sets = sets
@@ -76,12 +88,25 @@ public struct PlanExercise: Codable, Sendable, Equatable, Identifiable {
         self.group = group
         self.suggest = suggest
         self.cues = cues
+        self.last = last
     }
 
     /// The weight for set `index` (0-based): its own when the plan gives one per set.
     public func weight(forSet index: Int) -> Double? {
         if let per = suggest?.per_set, index < per.count { return per[index] }
         return suggest?.weight
+    }
+
+    /// The weight set `index` starts at, as the iPhone shows it (SirisOS's GymShared.startWorkout): last session's
+    /// same set, else the suggestion, else last session's last set.
+    public func startWeight(forSet index: Int) -> Double? {
+        last?[safe: index]?.weight ?? weight(forSet: index) ?? last?.last?.weight
+    }
+
+    /// The reps set `index` starts at, as the iPhone shows them: last session's same set, else the bottom of the range.
+    public func startReps(forSet index: Int) -> Int {
+        if let r = last?[safe: index]?.reps { return r }
+        return reps.split(separator: "-").first.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) } ?? suggest?.reps ?? 10
     }
 
     /// The reps to aim for: the suggestion, else the top of the plan's range.

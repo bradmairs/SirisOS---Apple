@@ -25,6 +25,7 @@ struct SetView: View {
     @EnvironmentObject var model: WatchModel
     @State private var weight: Double = 0
     @State private var reps: Int = 10
+    @State private var typing = false
 
     private var step: Double { model.unit == "lb" ? 5 : 2.5 }
 
@@ -65,8 +66,11 @@ struct SetView: View {
                 Spacer()
                 Image(systemName: "digitalcrown.arrow.clockwise").font(.caption2).foregroundStyle(Siris.ink3)
             }
+            .contentShape(Rectangle())
+            .onTapGesture { typing = true }  // 0.6.0: tap the weight to type it
             .focusable()
             .digitalCrownRotation($weight, from: 0, through: 500, by: step, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            .accessibilityHint("Turn the Digital Crown, or tap to type the weight")
             HStack(spacing: 6) {
                 RoundButton(symbol: "minus") { reps = max(0, reps - 1) }
                 Text("\(reps)").font(.system(.title3, design: .rounded).monospacedDigit().weight(.semibold))
@@ -86,6 +90,9 @@ struct SetView: View {
         .padding(.horizontal, 4)
         .animation(.snappy, value: reps)
         .animation(.snappy, value: weight)
+        .sheet(isPresented: $typing) {
+            NumberPad(title: model.unit, start: weight, decimals: true) { typed in weight = min(max(typed, 0), 500) }
+        }
         .onAppear { reset(workout) }
         .onChange(of: "\(workout.exerciseIndex)-\(workout.setsDone)") { _, _ in
             if let w = model.workout { reset(w) }
@@ -119,12 +126,17 @@ struct RoundButton: View {
     let action: () -> Void
 
     var body: some View {
+        // 0.6.0: the whole circle is the button. A plain button only takes taps on what it draws, and "minus" is a
+        // thin line, so taps on it mostly missed.
         Button(action: action) {
-            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 34, height: 34)
+            Image(systemName: symbol).font(.body.weight(.semibold))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Siris.glassFill))
+                .overlay(Circle().strokeBorder(Siris.rimHigh, lineWidth: 1))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .background(Circle().fill(Siris.glassFill))
-        .overlay(Circle().strokeBorder(Siris.rimHigh, lineWidth: 1))
+        .accessibilityLabel(symbol == "minus" ? "One rep fewer" : symbol == "plus" ? "One rep more" : symbol)
     }
 }
 
@@ -136,26 +148,32 @@ struct RestView: View {
     @State private var total: TimeInterval = 90
 
     var body: some View {
-        VStack(spacing: 4) {
+        // 0.6.0: only REST and the time inside the ring, sized to fit; heart rate and calories go under it, where they
+        // used to run over the numbers.
+        VStack(spacing: 3) {
             ZStack {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let left = max(0, rest.until.timeIntervalSince(context.date))
-                    Circle().stroke(Siris.mint.opacity(0.18), lineWidth: 7)
+                    Circle().stroke(Siris.mint.opacity(0.18), lineWidth: 6)
                     Circle()
                         .trim(from: 0, to: total > 0 ? left / total : 0)
-                        .stroke(Siris.mint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .stroke(Siris.mint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.linear(duration: 1), value: left)
                 }
                 VStack(spacing: 0) {
                     Text("REST").font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink3)
                     Text(timerInterval: Date()...rest.until, countsDown: true)
-                        .font(.system(size: 30, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(Siris.mint)
-                    HeartRateLabel(bpm: heartRate, energy: energy)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 72)
                 }
             }
-            .frame(width: 112, height: 112)
+            .frame(width: 96, height: 96)
+            HeartRateLabel(bpm: heartRate, energy: energy)
             if !rest.next.isEmpty {
                 Text("Next: \(rest.next)").font(.caption2).foregroundStyle(Siris.ink2).lineLimit(1).minimumScaleFactor(0.7)
             }
@@ -239,6 +257,14 @@ struct ControlsView: View {
                     .font(.system(.title3, design: .rounded).monospacedDigit().weight(.semibold))
                     .foregroundStyle(Siris.accent)
                 Text("\(w.setsLogged) of \(w.setsPlanned) sets").font(.caption2).foregroundStyle(Siris.ink3)
+                if !model.health.isLive {
+                    // 0.6.0: without a running Health workout, watchOS goes back to the watch face.
+                    Button { Task { await model.keepOpen() } } label: {
+                        Label("Keep on screen", systemImage: "exclamationmark.triangle.fill").font(.caption2)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Siris.warning)
+                }
             }
             Button {
                 Task { await model.finish() }
@@ -255,6 +281,64 @@ struct ControlsView: View {
         }
         .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard) {
             Button("Discard", role: .destructive) { Task { await model.discard() } }
+        }
+    }
+}
+
+/// 0.6.0: type a number with a keypad: tap the weight on the set.
+struct NumberPad: View {
+    let title: String
+    let start: Double
+    var decimals = true
+    let onDone: (Double) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(text.isEmpty ? "0" : text)
+                    .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(text.isEmpty ? Siris.ink3 : Siris.accent)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                Text(title).font(.caption2).foregroundStyle(Siris.ink3)
+                Spacer()
+                Button {
+                    onDone(Double(text) ?? 0)
+                    dismiss()
+                } label: { Image(systemName: "checkmark").font(.body.weight(.bold)) }
+                .buttonStyle(.plain)
+                .foregroundStyle(Siris.mint)
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
+                .accessibilityLabel("Use this weight")
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+                ForEach(keys, id: \.self) { key in
+                    Button { press(key) } label: {
+                        Text(key).font(.system(.body, design: .rounded).weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 26)
+                            .background(RoundedRectangle(cornerRadius: 8).fill(Siris.glassFill))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(key == "." && (!decimals || text.contains(".")))
+                    .accessibilityLabel(key == "⌫" ? "Delete" : key)
+                }
+            }
+        }
+        .padding(.horizontal, 2)
+        .onAppear { text = start > 0 ? GymFormat.number(start) : "" }
+    }
+
+    private func press(_ key: String) {
+        switch key {
+        case "⌫": if !text.isEmpty { text.removeLast() }
+        case ".": text = text.isEmpty ? "0." : text + "."
+        default:
+            if text == "0" { text = key } else if text.count < 6 { text += key }
         }
     }
 }
