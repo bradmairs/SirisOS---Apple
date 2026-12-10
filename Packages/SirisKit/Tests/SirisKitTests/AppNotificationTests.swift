@@ -25,4 +25,26 @@ final class AppNotificationTests: XCTestCase {
         XCTAssertEqual(said, "Marked done.")
         XCTAssertEqual(server.body(server.seen.count - 1)["action"] as? String, "done")
     }
+
+    func testSendsThePushTokenAndSkipsWhatAppleShowed() async throws {
+        XCTAssertEqual(PushToken.hex(Data([0x0a, 0xff, 0x01])), "0aff01")
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600}"#))
+        server.on("/api/v1/push/app", (200, #"{"registered":true,"topics":["inbox"],"seq":3,"instant":true}"#))
+        server.on("/api/v1/push/app/collect", (200, #"{"registered":true,"seq":4,"items":[{"seq":4,"title":"Hi","pushed":true}]}"#))
+        let store = MemoryCredentialStore(Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "sdk_abc", deviceID: "d1", deviceName: "iPhone"))
+        let api = APIClient(store: store, transport: server)
+
+        let settings = try await api.registerNotifications(topics: ["inbox"], label: "iPhone", apns: "0aff01", apnsEnv: "production")
+        XCTAssertEqual(settings.instant, true)
+        XCTAssertEqual(server.body(1)["apns"] as? String, "0aff01")
+        XCTAssertEqual(server.body(1)["apns_env"] as? String, "production")
+
+        _ = try await api.registerNotifications(topics: ["inbox"], label: "iPhone")
+        XCTAssertNil(server.body(2)["apns"], "no token yet: nothing sent for it")
+        XCTAssertNil(server.body(2)["apns_env"])
+
+        let batch = try await api.collectNotifications(after: 3)
+        XCTAssertEqual(batch.items.first?.pushed, true)
+    }
 }

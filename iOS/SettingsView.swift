@@ -87,6 +87,7 @@ struct NotificationsSection: View {
                     Toggle(topic.title, isOn: Binding(get: { notifier.topics.contains(topic.rawValue) },
                                                       set: { on in Task { await notifier.set(topic, on: on) } }))
                 }
+                LabeledContent("Arrive", value: notifier.instant ? "Instantly, through Apple" : "When the app checks")
                 if let last = notifier.lastCollected {
                     LabeledContent("Last checked", value: last.formatted(date: .omitted, time: .shortened))
                 }
@@ -99,7 +100,7 @@ struct NotificationsSection: View {
         } header: {
             Text("Notifications")
         } footer: {
-            Text("SirisOS keeps them for this iPhone, and the app collects them when you open it and in the background (iOS picks when, usually within the hour). Inbox ones have Done, Snooze and the rest as buttons. SirisOS's quiet hours, roundups and daily cap apply as on the web.")
+            Text("With an APNs key on your SirisOS server they arrive at once, through Apple. Without one, the app collects them when you open it and in the background (iOS picks when, usually within the hour). Inbox ones have Done, Snooze and the rest as buttons. SirisOS's quiet hours, roundups and daily cap apply as on the web.")
         }
     }
 }
