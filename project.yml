@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.7.0"
-    CURRENT_PROJECT_VERSION: "10"
+    MARKETING_VERSION: "0.8.0"
+    CURRENT_PROJECT_VERSION: "11"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -35,7 +35,7 @@ targets:
     info:
       path: iOS/Info.plist
       properties:
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, workout-processing]
         BGTaskSchedulerPermittedIdentifiers: [com.bradmairs.sirisos.refresh]
         NSFaceIDUsageDescription: SirisOS can lock itself with Face ID, because your finances, health and home are in it.
     settings:

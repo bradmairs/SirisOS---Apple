@@ -133,4 +133,32 @@ final class ActiveWorkoutTests: XCTestCase {
         XCTAssertEqual(GymTime.date("2026-12-07T07:00:00Z"), GymTime.date("2026-12-07T07:00:00.000Z"))
         XCTAssertNotNil(GymTime.date("2026-12-07T07:00:00.123Z"))
     }
+
+    /// 0.8.0: numbers waiting in the next set go both ways, without ticking it.
+    func testTheNextSetsNumbersGoBothWays() {
+        var s = ActiveBridge.session(from: Workout(id: "w1", plan: plan, startedAt: start), plan: planJSON)
+        // Typed on the phone in the first working set (not ticked): the Watch starts there.
+        var entries = s["entries"]!.array!
+        var bench = entries[0]["sets"]!.array!
+        bench[1]["weight"] = .number(62.5)
+        entries[0]["sets"] = .array(bench)
+        s["entries"] = .array(entries)
+        var w = Workout(id: "w1", plan: plan, startedAt: start)
+            .adopting(ActiveBridge.workout(from: ActiveWorkout(session: s, plan: planJSON, rest: nil, rev: 2, by: "web", ended: nil))!)
+        XCTAssertEqual(w.nextWeight, 62.5)
+        XCTAssertEqual(w.nextReps, 8, "the faint reps, as nothing was typed there")
+        // Turned on the Watch: it goes into that set on the phone, still not done.
+        w.setNext(weight: 65, reps: 6)
+        let edits = w.edits
+        w.setNext(weight: 65, reps: 6)
+        XCTAssertEqual(w.edits, edits, "the same numbers again aren't a change")
+        s = ActiveBridge.apply(w.entries, to: s, untick: true)
+        XCTAssertEqual(sets(s, 0)[1]["weight"]?.double, 65)
+        XCTAssertEqual(sets(s, 0)[1]["reps"]?.int, 6)
+        XCTAssertEqual(sets(s, 0)[1]["done"]?.bool, false)
+        // Ticked: the next one is the phone's to say, and nothing of it goes to SirisOS.
+        w.logSet(weight: 65, reps: 6, at: start)
+        XCTAssertNil(w.entries[0].next)
+        XCTAssertNil(w.session.entries.first?.next)
+    }
 }

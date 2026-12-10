@@ -158,11 +158,29 @@ public struct EntryLog: Codable, Sendable, Equatable {
     public var exercise: String
     public var sets: [SetLog]
     public var group: String?
+    /// 0.8.0: the next set still to do, with the numbers waiting in it (typed on the phone, or its faint ones), so the
+    /// Watch starts it at the same numbers, and a change on the Watch goes into that set on the phone. Not sent to SirisOS.
+    public var next: NextSet?
 
-    public init(exercise: String, sets: [SetLog] = [], group: String? = nil) {
+    public init(exercise: String, sets: [SetLog] = [], group: String? = nil, next: NextSet? = nil) {
         self.exercise = exercise
         self.sets = sets
         self.group = group
+        self.next = next
+    }
+}
+
+/// The numbers waiting in a set not done yet (0.8.0). `typed` is true when someone typed them (on the phone, or turned
+/// them on the Watch); false when they're the faint ones the phone shows.
+public struct NextSet: Codable, Sendable, Equatable {
+    public var weight: Double?
+    public var reps: Int?
+    public var typed: Bool
+
+    public init(weight: Double? = nil, reps: Int? = nil, typed: Bool = false) {
+        self.weight = weight
+        self.reps = reps
+        self.typed = typed
     }
 }
 
