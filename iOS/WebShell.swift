@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import WebKit
+import LocalAuthentication
 import SirisKit
 
 /// The whole of SirisOS in the app (0.2.0, SirisOS 12.23): the web app in a web view, signed in with this iPhone's
@@ -35,7 +36,9 @@ final class WebShell: NSObject, ObservableObject {
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "sirisos")
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
+        // 0.7.0: no swipe-right-to-go-back. SirisOS opens its menu on a swipe in from the left edge, and the back gesture
+        // took that swipe first.
+        webView.allowsBackForwardNavigationGestures = false
         webView.isOpaque = false
         webView.backgroundColor = .black
         webView.scrollView.backgroundColor = .black
@@ -46,6 +49,22 @@ final class WebShell: NSObject, ObservableObject {
         let refresh = UIRefreshControl()
         refresh.addTarget(self, action: #selector(pulled(_:)), for: .valueChanged)
         webView.scrollView.refreshControl = refresh
+        // 0.7.0: pulling up past the bottom dragged the whole page off the screen and left it blank (SirisOS scrolls
+        // inside its own page, so the web view's own scroller has nothing below). Pull-to-refresh at the top stays.
+        webView.scrollView.alwaysBounceHorizontal = false
+        webView.scrollView.bounces = true
+        overscroll = webView.scrollView.observe(\.contentOffset, options: [.new]) { scroll, _ in
+            MainActor.assumeIsolated { WebShell.clampBottom(scroll) }
+        }
+    }
+
+    private var overscroll: NSKeyValueObservation?
+
+    /// Keep the page from being pulled up past its end; pulling down at the top (to refresh) still works.
+    static func clampBottom(_ scroll: UIScrollView) {
+        let bottom = max(0, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)
+        if scroll.contentOffset.y > bottom + 0.5 { scroll.contentOffset.y = bottom }
+        if scroll.contentOffset.x != 0, scroll.contentSize.width <= scroll.bounds.width + 1 { scroll.contentOffset.x = 0 }
     }
 
     /// Sign in and open SirisOS (again). Safe to call more than once.
@@ -160,6 +179,10 @@ extension WebShell: WKScriptMessageHandlerWithReply {
             replyHandler(nil, nil)
             return
         }
+        if type == "faceid" {  // 0.7.0: Clarity and the journal, unlocked with the app's own Face ID (SirisOS 12.29)
+            Task { replyHandler(await faceIDUnlock(), nil) }
+            return
+        }
         guard type == "session" else {
             replyHandler(nil, nil)
             return
@@ -174,6 +197,31 @@ extension WebShell: WKScriptMessageHandlerWithReply {
             } catch {
                 replyHandler(nil, nil)
             }
+        }
+    }
+}
+
+extension WebShell {
+    /// Face ID here, then SirisOS's unlock token for this paired iPhone. A web view can't use the passkey the browser
+    /// uses (that would tie the server's address to the app), so the app does the check itself.
+    func faceIDUnlock() async -> [String: Any] {
+        let context = LAContext()
+        context.localizedCancelTitle = "Cancel"
+        do {
+            guard try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock Clarity and your journal") else {
+                return ["error": "Face ID didn't match."]
+            }
+        } catch {
+            return ["error": (error as? LAError)?.code == .userCancel ? "Face ID was cancelled." : "Face ID didn't work: \(error.localizedDescription)"]
+        }
+        do {
+            let unlock = try await api.mindUnlock()
+            return ["token": unlock.token, "seconds": unlock.seconds]
+        } catch APIError.unpaired {
+            onUnpaired()
+            return ["error": "This iPhone isn't paired with SirisOS any more."]
+        } catch {
+            return ["error": "SirisOS didn't unlock (it needs SirisOS 12.29): \(error.localizedDescription)"]
         }
     }
 }

@@ -17,10 +17,14 @@ struct LiveWorkoutView: View {
                         if let workout = model.live.workout {
                             LiveContent(feed: model.live, workout: workout, unit: model.gymUnit)
                         } else if let ended = model.live.ended {
-                            EndedCard(feed: model.live, workout: ended, unit: model.gymUnit) {
+                            EndedCard(feed: model.live, workout: ended, unit: model.gymUnit, close: {
                                 model.live.dismissEnded()
                                 dismiss()
-                            }
+                            }, openInGym: {
+                                model.live.dismissEnded()
+                                dismiss()
+                                model.web.open(path: "/gym?view=history")
+                            })
                         } else {
                             ContentUnavailableView("No workout on the Watch", systemImage: "applewatch",
                                                    description: Text("Start one in SirisGym on your Watch and it shows here live."))
@@ -255,19 +259,49 @@ private struct EndedCard: View {
     let workout: Workout
     let unit: String
     let close: () -> Void
+    var openInGym: () -> Void = {}
+    /// 0.7.0: tap the card to see every exercise and set.
+    @State private var expanded = false
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "checkmark.seal.fill").font(.system(size: 54)).foregroundStyle(Siris.mint)
-            Text("Workout done").font(.system(.title2, design: .rounded).weight(.bold))
-            Text(workout.plan?.title ?? "Workout").foregroundStyle(Siris.ink2)
-            HStack(spacing: 0) {
-                Stat(title: "Sets") { Text("\(workout.setsLogged)") }
-                Stat(title: "Volume") { Text("\(Int(workout.volume)) \(unit)") }
-                if let avg = feed.averageHeartRate { Stat(title: "Avg HR") { Text("\(Int(avg))") } }
+            VStack(spacing: 12) {
+                Image(systemName: "checkmark.seal.fill").font(.system(size: 54)).foregroundStyle(Siris.mint)
+                Text("Workout done").font(.system(.title2, design: .rounded).weight(.bold))
+                Text(workout.plan?.title ?? "Workout").foregroundStyle(Siris.ink2)
+                HStack(spacing: 0) {
+                    Stat(title: "Sets") { Text("\(workout.setsLogged)") }
+                    Stat(title: "Volume") { Text("\(Int(workout.volume)) \(unit)") }
+                    if let avg = feed.averageHeartRate { Stat(title: "Avg HR") { Text("\(Int(avg))") } }
+                }
+                Label(expanded ? "Hide the sets" : "Tap to see every set", systemImage: expanded ? "chevron.up" : "chevron.down")
+                    .font(.footnote).foregroundStyle(Siris.accent)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation(.snappy) { expanded.toggle() } }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(expanded ? "Hides the sets" : "Shows every exercise and set")
+            if expanded {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(workout.entries.enumerated()), id: \.offset) { i, entry in
+                        if !entry.sets.isEmpty {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(workout.exercises.indices.contains(i) ? workout.exercises[i].name : entry.exercise).font(.subheadline.weight(.semibold)).foregroundStyle(Siris.ink)
+                                ForEach(Array(entry.sets.enumerated()), id: \.offset) { n, set in
+                                    Text("Set \(n + 1): \(SetText.of(set, unit: unit))").font(.caption.monospacedDigit()).foregroundStyle(Siris.ink2)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
             Text("Saved to SirisGym through your iPhone.").font(.footnote).foregroundStyle(Siris.ink3)
-            Button("Close", action: close).buttonStyle(SirisButtonStyle(tint: Siris.mint))
+            HStack {
+                Button("Open in SirisGym", action: openInGym).buttonStyle(SirisButtonStyle())
+                Button("Close", action: close).buttonStyle(SirisButtonStyle(tint: Siris.mint))
+            }
         }
         .glassCard()
     }

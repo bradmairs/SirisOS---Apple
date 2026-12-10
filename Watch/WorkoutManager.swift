@@ -19,12 +19,15 @@ final class WorkoutManager: NSObject, ObservableObject {
     /// 0.6.0: the Health workout is actually running. That's what keeps SirisGym on the screen when you lower your
     /// wrist, instead of going back to the watch face. False means it failed or stopped: the Watch starts it again.
     @Published private(set) var isLive = false
+    /// The workout just saved to Health, for its effort rating (0.7.0).
+    @Published private(set) var lastWorkout: HKWorkout?
     /// Called when the Health workout stops by itself (an error, or watchOS ended it) while a workout is going.
     var onStopped: (() -> Void)?
 
     func requestAuthorization() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
-        let share: Set<HKSampleType> = [HKObjectType.workoutType()]
+        var share: Set<HKSampleType> = [HKObjectType.workoutType()]
+        if #available(watchOS 11.0, *) { share.insert(HKQuantityType(.workoutEffortScore)) }  // 0.7.0: the effort rating
         let read: Set<HKObjectType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKQuantityType(.basalEnergyBurned),
                                        HKObjectType.workoutType()]
         try? await store.requestAuthorization(toShare: share, read: read)
@@ -50,6 +53,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         self.session = session
         self.builder = builder
         energy = 0
+        lastWorkout = nil
         session.startActivity(with: date)
         isLive = true
         try await builder.beginCollection(at: date)
@@ -79,7 +83,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         try? await builder.endCollection(at: date)
         if save {
             try? await builder.addMetadata([HKMetadataKeyIndoorWorkout: true, HKMetadataKeyWorkoutBrandName: "SirisGym"])
-            _ = try? await builder.finishWorkout()
+            lastWorkout = try? await builder.finishWorkout()
         } else {
             builder.discardWorkout()
         }
@@ -89,6 +93,24 @@ final class WorkoutManager: NSObject, ObservableObject {
         heartRate = 0
         energy = 0
     }
+
+    /// 0.7.0: rate the effort, 1 (easy) to 10 (all out), as Apple's Workout app asks at the end. It goes on the workout
+    /// in Health and Fitness (watchOS 11 and later). False when it couldn't be saved.
+    func rateEffort(_ score: Int) async -> Bool {
+        guard let workout = lastWorkout else { return false }
+        guard #available(watchOS 11.0, *) else { return false }
+        let type = HKQuantityType(.workoutEffortScore)
+        let sample = HKQuantitySample(type: type, quantity: HKQuantity(unit: .appleEffortScore(), doubleValue: Double(min(max(score, 1), 10))),
+                                      start: workout.startDate, end: workout.endDate)
+        do {
+            try await store.relateWorkoutEffortSample(sample, with: workout, activity: nil)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    func forgetLastWorkout() { lastWorkout = nil }
 
     /// The Health workout stopped by itself: forget it, so the next start makes a new one.
     private func lost(_ stopped: HKWorkoutSession) {
