@@ -16,6 +16,11 @@ final class WorkoutManager: NSObject, ObservableObject {
     @Published var energy: Double = 0
 
     var isRunning: Bool { session != nil }
+    /// 0.6.0: the Health workout is actually running. That's what keeps SirisGym on the screen when you lower your
+    /// wrist, instead of going back to the watch face. False means it failed or stopped: the Watch starts it again.
+    @Published private(set) var isLive = false
+    /// Called when the Health workout stops by itself (an error, or watchOS ended it) while a workout is going.
+    var onStopped: (() -> Void)?
 
     func requestAuthorization() async {
         guard HKHealthStore.isHealthDataAvailable() else { return }
@@ -41,10 +46,12 @@ final class WorkoutManager: NSObject, ObservableObject {
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
         builder.delegate = self
+        session.delegate = self
         self.session = session
         self.builder = builder
         energy = 0
         session.startActivity(with: date)
+        isLive = true
         try await builder.beginCollection(at: date)
     }
 
@@ -55,13 +62,19 @@ final class WorkoutManager: NSObject, ObservableObject {
         let builder = session.associatedWorkoutBuilder()
         builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
         builder.delegate = self
+        session.delegate = self
         self.session = session
         self.builder = builder
+        isLive = session.state == .running || session.state == .paused
         read(builder)
     }
 
     func end(at date: Date, save: Bool = true) async {
         guard let session, let builder else { return }
+        // Forget it first, so its "ended" news isn't taken for the workout stopping by itself (0.6.0).
+        self.session = nil
+        self.builder = nil
+        isLive = false
         session.end()
         try? await builder.endCollection(at: date)
         if save {
@@ -72,8 +85,18 @@ final class WorkoutManager: NSObject, ObservableObject {
         }
         self.session = nil
         self.builder = nil
+        isLive = false
         heartRate = 0
         energy = 0
+    }
+
+    /// The Health workout stopped by itself: forget it, so the next start makes a new one.
+    private func lost(_ stopped: HKWorkoutSession) {
+        guard stopped === session else { return }
+        session = nil
+        builder = nil
+        isLive = false
+        onStopped?()
     }
 
     private func read(_ builder: HKLiveWorkoutBuilder) {
@@ -102,5 +125,23 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
             if let bpm { self.heartRate = bpm }
             if let kcal { self.energy = kcal }
         }
+    }
+}
+
+extension WorkoutManager: HKWorkoutSessionDelegate {
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+                                    from fromState: HKWorkoutSessionState, date: Date) {
+        Task { @MainActor in
+            guard workoutSession === self.session else { return }
+            switch toState {
+            case .running, .paused: self.isLive = true
+            case .stopped, .ended: self.lost(workoutSession)
+            default: break
+            }
+        }
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Task { @MainActor in self.lost(workoutSession) }
     }
 }

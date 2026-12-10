@@ -22,6 +22,7 @@
 - [ ] iPhone: State of Mind (iOS 18) and workout routes to SirisTrails, from Health
 - [x] iPhone: SirisGym live from the Watch (heart rate, sets, rest), SirisOS look, native notifications, Face ID lock (0.4.0, SirisOS 12.25)
 - [x] One SirisGym workout on the iPhone and the Watch: start, log, finish or discard on either; live heart rate and calories on the workout pages (0.5.0, SirisOS 12.26)
+- [x] Watch fixes: a working − button, a rest timer that fits, staying on screen until the end, the iPhone's starting numbers per set, a keypad for the weight (0.6.0)
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget), Live Activity for the rest timer
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief
