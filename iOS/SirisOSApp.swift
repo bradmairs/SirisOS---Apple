@@ -157,6 +157,15 @@ final class AppModel: ObservableObject {
 
     /// The mirrored workout ended: in the background there's nothing more to keep in step.
     func mirrorEnded() {
+        // 0.12.7: the Watch's Health workout has stopped, so the workout's over. Its own "ended" message usually
+        // follows; if it hasn't in a few seconds (out of reach), the live bar goes anyway.
+        if let id = live.workout?.id {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard let still = self.live.workout, still.id == id else { return }
+                self.live.end(id, how: still.setsLogged > 0 ? ActiveEnd.finished.rawValue : ActiveEnd.discarded.rawValue)
+            }
+        }
         gymSync.lookSoon()
         if UIApplication.shared.applicationState == .background { gymSync.stop() }
     }

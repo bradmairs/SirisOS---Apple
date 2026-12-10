@@ -159,6 +159,7 @@ final class GymSync {
                                            endedAt: finished.ended_at ?? GymTime.stamp(Date()))
         guard (try? await api.saveGymSession(json: merged)) != nil else { return false }
         _ = try? await api.endActiveWorkout(id: finished.id, how: .finished)
+        model.live.end(finished.id, how: ActiveEnd.finished.rawValue)  // 0.12.7: saved, so it's over here too
         self.doc = nil
         nudgeWeb()
         return true
@@ -173,6 +174,11 @@ final class GymSync {
             // Nothing in progress. If the Watch is still on the one that just ended, end it there too.
             if let live = model.live.workout, let ended = doc.ended, ended.id == live.id {
                 watch.send(WatchMessage.end(live.id, how: ActiveEnd(rawValue: ended.how ?? "") ?? .finished))
+                // 0.12.7: and off the phone's screen, without waiting for the Watch to say so (it may not be in reach).
+                model.live.end(live.id, how: ended.how ?? ActiveEnd.finished.rawValue)
+            } else if let live = model.live.workout, model.live.isQuiet(now: Date()), !WorkoutMirror.shared.isMirroring {
+                // Nothing on SirisOS, nothing heard from the Watch for a while and no Health workout mirrored: it's over.
+                model.live.end(live.id, how: live.setsLogged > 0 ? ActiveEnd.finished.rawValue : ActiveEnd.discarded.rawValue)
             }
             sentToWatch = nil
             return
