@@ -280,7 +280,7 @@ private struct RestPreview: View {
     var body: some View {
         TabView(selection: $page) {
             Text("Controls").tag(-1)
-            RestView(rest: rest, heartRate: 89, energy: 12).tag(0)
+            RestView(rest: rest, upNext: UpNext(exercise: "Arnold Press", set: "Set 2 of 3 · 24 kg × 10"), heartRate: 89, energy: 12).tag(0)
             Text("Exercises").tag(1)
         }
         .tabViewStyle(.page)

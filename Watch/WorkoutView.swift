@@ -33,7 +33,7 @@ struct SetView: View {
     var body: some View {
         if let workout = model.workout {
             if let rest = workout.rest, rest.until > Date() {
-                RestView(rest: rest, heartRate: model.health.heartRate, energy: model.health.energy)
+                RestView(rest: rest, upNext: workout.upNext(unit: model.unit), heartRate: model.health.heartRate, energy: model.health.energy)
             } else if let ex = workout.current {
                 content(workout, ex)
             } else {
@@ -154,6 +154,8 @@ struct RoundButton: View {
 struct RestView: View {
     @EnvironmentObject var model: WatchModel
     let rest: Workout.Rest
+    /// 0.12.6: the next exercise, and the set with its weight and reps.
+    var upNext: UpNext?
     let heartRate: Double
     var energy: Double = 0
     @State private var total: TimeInterval = 90
@@ -191,7 +193,13 @@ struct RestView: View {
             }
             .frame(width: 96, height: 96)
             HeartRateLabel(bpm: heartRate, energy: energy)
-            if !rest.next.isEmpty {
+            if let upNext {
+                VStack(spacing: 0) {
+                    Text(upNext.exercise).font(.footnote.weight(.semibold)).foregroundStyle(Siris.ink)
+                    Text(upNext.set).font(.caption2.monospacedDigit()).foregroundStyle(Siris.ink2)
+                }
+                .lineLimit(1).minimumScaleFactor(0.7)
+            } else if !rest.next.isEmpty {
                 Text("Next: \(rest.next)").font(.caption2).foregroundStyle(Siris.ink2).lineLimit(1).minimumScaleFactor(0.7)
             }
             Button("Skip rest") { model.skipRest() }
