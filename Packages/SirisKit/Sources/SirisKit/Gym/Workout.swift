@@ -62,14 +62,32 @@ public struct Workout: Codable, Sendable, Equatable {
 
     /// What to put on the bar for the next set of the current exercise: the same number the iPhone shows (0.6.0),
     /// last session's set first, then the set just done.
-    public var nextWeight: Double? { current?.startWeight(forSet: setsDone) ?? entries[safe: exerciseIndex]?.sets.last?.weight }
-    public var nextReps: Int { current?.startReps(forSet: setsDone) ?? entries[safe: exerciseIndex]?.sets.last?.reps ?? 10 }
+    /// 0.8.0: the phone's own numbers for that set come first, when it sent them.
+    public var nextWeight: Double? {
+        if let next = entries[safe: exerciseIndex]?.next, next.weight != nil || next.typed { return next.weight }
+        return current?.startWeight(forSet: setsDone) ?? entries[safe: exerciseIndex]?.sets.last?.weight
+    }
+    public var nextReps: Int {
+        if let reps = entries[safe: exerciseIndex]?.next?.reps { return reps }
+        return current?.startReps(forSet: setsDone) ?? entries[safe: exerciseIndex]?.sets.last?.reps ?? 10
+    }
+
+    /// 0.8.0: the numbers for the next set were changed on the Watch before it was done: they go into that set on the
+    /// phone too. Nothing changes if they're what it already has.
+    public mutating func setNext(weight: Double?, reps: Int?) {
+        guard !isFinished, entries.indices.contains(exerciseIndex) else { return }
+        let next = NextSet(weight: weight, reps: reps, typed: true)
+        guard entries[exerciseIndex].next != next else { return }
+        entries[exerciseIndex].next = next
+        edits = (edits ?? 0) + 1
+    }
 
     /// Tick a set done. Starts the rest unless that was the last set of the last exercise.
     public mutating func logSet(weight: Double?, reps: Int?, at time: Date) {
         guard !isFinished, entries.indices.contains(exerciseIndex) else { return }
         let done = exercises[safe: exerciseIndex]
         entries[exerciseIndex].sets.append(SetLog(reps: reps, weight: weight, at: GymTime.stamp(time)))
+        entries[exerciseIndex].next = nil  // that set's done: the phone sends the one after
         edits = (edits ?? 0) + 1
         if setsDone >= (done?.sets ?? Int.max) {
             guard exerciseIndex + 1 < exercises.count else {
@@ -117,7 +135,7 @@ public struct Workout: Codable, Sendable, Equatable {
     public var session: GymSession {
         GymSession(id: id, title: plan?.title ?? "Workout", started_at: GymTime.stamp(startedAt),
                    ended_at: endedAt.map(GymTime.stamp), routine_id: plan?.routine, day: plan?.day, gym: plan?.gym,
-                   entries: entries.filter { !$0.sets.isEmpty })
+                   entries: entries.filter { !$0.sets.isEmpty }.map { var e = $0; e.next = nil; return e })
     }
 }
 

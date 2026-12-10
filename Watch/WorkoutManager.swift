@@ -57,6 +57,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         session.startActivity(with: date)
         isLive = true
         try await builder.beginCollection(at: date)
+        mirror(session)
     }
 
     /// The Watch app was closed (or crashed) mid-workout: pick the same Health workout up again, so it stays one
@@ -71,6 +72,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         self.builder = builder
         isLive = session.state == .running || session.state == .paused
         read(builder)
+        mirror(session)
     }
 
     func end(at date: Date, save: Bool = true) async {
@@ -111,6 +113,12 @@ final class WorkoutManager: NSObject, ObservableObject {
     }
 
     func forgetLastWorkout() { lastWorkout = nil }
+
+    /// 0.8.0: mirror the workout to the iPhone, which keeps the SirisOS app there running (even locked) until it ends,
+    /// so the two stay in step, and a workout started here starts there too.
+    private func mirror(_ session: HKWorkoutSession) {
+        Task { try? await session.startMirroringToCompanionDevice() }
+    }
 
     /// The Health workout stopped by itself: forget it, so the next start makes a new one.
     private func lost(_ stopped: HKWorkoutSession) {

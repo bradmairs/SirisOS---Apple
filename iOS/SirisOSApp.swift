@@ -5,7 +5,7 @@ import SirisKit
 @main
 struct SirisOSApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var model = AppModel()
+    @StateObject private var model = AppModel.shared
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
@@ -19,7 +19,8 @@ struct SirisOSApp: App {
                         Task { await model.cameBack() }
                     }
                     if now == .background {
-                        model.gymSync.stop()
+                        // 0.8.0: with the Watch's workout mirrored here, keep in step while the phone's locked.
+                        if !WorkoutMirror.shared.isMirroring { model.gymSync.stop() }
                         AppLock.shared.wentAway()
                         Notifier.shared.scheduleRefresh()
                     }
@@ -47,6 +48,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// HealthKit can launch the app in the background with new data: listen straight away (0.3.0).
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         MainActor.assumeIsolated {
+            // 0.8.0: first, so a workout started on the Watch can launch the app and keep it running.
+            WorkoutMirror.shared.onStart = { Task { @MainActor in await AppModel.shared.mirrorStarted() } }
+            WorkoutMirror.shared.onEnd = { Task { @MainActor in AppModel.shared.mirrorEnded() } }
+            WorkoutMirror.shared.listen()
             HealthSync.shared.startObserving()
             Notifier.shared.start()  // 0.4.0: notifications and background refresh
         }
@@ -73,6 +78,9 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 /// The iPhone app's state: the pairing, the outbox of workouts from the Watch, and the Watch link.
 @MainActor
 final class AppModel: ObservableObject {
+    /// One model, so a workout mirrored from the Watch reaches it even when iOS starts the app in the background.
+    static let shared = AppModel()
+
     let api = APIClient(store: KeychainCredentialStore())
     let outbox = Outbox.standard()
     let watch = PhoneConnector()
@@ -121,6 +129,21 @@ final class AppModel: ObservableObject {
         await flush()
         await syncWatch()
         if paired { gymSync.start() }
+    }
+
+    /// 0.8.0: the Watch started a workout and mirrored it here (iOS may have just started the app for it): link up and
+    /// follow it, foreground or not.
+    func mirrorStarted() async {
+        paired = await api.isPaired
+        watch.activate()
+        if paired { gymSync.start() }
+        gymSync.lookSoon()
+    }
+
+    /// The mirrored workout ended: in the background there's nothing more to keep in step.
+    func mirrorEnded() {
+        gymSync.lookSoon()
+        if UIApplication.shared.applicationState == .background { gymSync.stop() }
     }
 
     /// Back in the app: send anything waiting, give the Watch today's plan, and send Apple Health.

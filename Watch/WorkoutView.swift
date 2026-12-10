@@ -26,6 +26,7 @@ struct SetView: View {
     @State private var weight: Double = 0
     @State private var reps: Int = 10
     @State private var typing = false
+    @State private var pending: Task<Void, Never>?
 
     private var step: Double { model.unit == "lb" ? 5 : 2.5 }
 
@@ -94,8 +95,18 @@ struct SetView: View {
             NumberPad(title: model.unit, start: weight, decimals: true) { typed in weight = min(max(typed, 0), 500) }
         }
         .onAppear { reset(workout) }
-        .onChange(of: "\(workout.exerciseIndex)-\(workout.setsDone)") { _, _ in
+        // 0.8.0: the phone's numbers for this set changed (typed there): show them.
+        .onChange(of: "\(workout.exerciseIndex)-\(workout.setsDone)-\(workout.nextWeight ?? -1)-\(workout.nextReps)") { _, _ in
             if let w = model.workout { reset(w) }
+        }
+        // 0.8.0: numbers turned here go into the same set on the phone, once you stop turning.
+        .onChange(of: "\(weight)-\(reps)") { _, _ in
+            pending?.cancel()
+            pending = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                guard !Task.isCancelled, let w = model.workout else { return }
+                if (w.nextWeight ?? 0) != weight || w.nextReps != reps { model.setNext(weight: weight > 0 ? weight : nil, reps: reps) }
+            }
         }
     }
 

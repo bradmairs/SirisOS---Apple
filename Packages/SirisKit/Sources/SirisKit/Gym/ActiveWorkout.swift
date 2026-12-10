@@ -134,6 +134,11 @@ public enum ActiveBridge {
                     sets[i]["at"] = .from(log.at)
                 }
             }
+            // 0.8.0: numbers changed on the Watch for the next set go into it here, not ticked.
+            if let next = entry.next, next.typed, let i = waiting.first {
+                sets[i]["weight"] = .from(next.weight)
+                sets[i]["reps"] = .from(next.reps)
+            }
             if untick, ticked.count > entry.sets.count {
                 for i in ticked.suffix(ticked.count - entry.sets.count) {
                     sets[i]["done"] = .bool(false)
@@ -202,10 +207,17 @@ public enum ActiveBridge {
                 ex.suggest = .init(weight: hint["weight"]?.double, reps: hint["reps"]?.int)
             }
             exercises.append(ex)
+            // 0.8.0: the next set to do, with what's typed in it, else its faint numbers.
+            let waiting = working.first { $0["done"]?.bool != true }
+            let next = waiting.map { w -> NextSet in
+                let typedWeight = w["weight"]?.double, typedReps = w["reps"]?.int
+                return NextSet(weight: typedWeight ?? w["hint"]?["weight"]?.double, reps: typedReps ?? w["hint"]?["reps"]?.int,
+                               typed: typedWeight != nil || typedReps != nil)
+            }
             entries.append(EntryLog(exercise: exercise, sets: working.filter { $0["done"]?.bool == true }.map {
                 SetLog(reps: $0["reps"]?.int, weight: $0["weight"]?.double, seconds: $0["seconds"]?.int,
                        type: $0["type"]?.string ?? "normal", at: $0["at"]?.string)
-            }, group: entry["group"]?.string))
+            }, group: entry["group"]?.string, next: next))
         }
         let watchPlan = GymPlan(routine: session["routine_id"]?.string ?? plan?.routine ?? "", day: session["day"]?.int ?? plan?.day ?? 0,
                                 title: session["title"]?.string ?? plan?.title ?? "Workout", gym: session["gym"]?.string ?? plan?.gym,

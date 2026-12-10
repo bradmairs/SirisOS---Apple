@@ -174,6 +174,11 @@ final class WatchModel: ObservableObject {
         scheduleRestHaptic()
     }
 
+    /// 0.8.0: the next set's numbers, changed here before it's done.
+    func setNext(weight: Double?, reps: Int) {
+        workout?.setNext(weight: weight, reps: reps)
+    }
+
     func undo() {
         workout?.undoLastSet()
         restHaptic?.cancel()
