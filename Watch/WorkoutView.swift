@@ -163,14 +163,20 @@ struct RestView: View {
         // used to run over the numbers.
         VStack(spacing: 3) {
             ZStack {
+                // 0.12.1: the track and the countdown in their own ZStack. Two views straight inside a TimelineView are
+                // laid out one above the other, not on top of each other, which put the track at the top with REST in it
+                // and the countdown ring down over the time.
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let left = max(0, rest.until.timeIntervalSince(context.date))
-                    Circle().stroke(Siris.mint.opacity(0.18), lineWidth: 6)
-                    Circle()
-                        .trim(from: 0, to: total > 0 ? left / total : 0)
-                        .stroke(Siris.mint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(.linear(duration: 1), value: left)
+                    ZStack {
+                        Circle().stroke(Siris.mint.opacity(0.18), lineWidth: 6)
+                        Circle()
+                            .trim(from: 0, to: total > 0 ? left / total : 0)
+                            .stroke(Siris.mint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.linear(duration: 1), value: left)
+                    }
+                    .padding(3)
                 }
                 VStack(spacing: 0) {
                     Text("REST").font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink3)

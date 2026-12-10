@@ -12,3 +12,7 @@ iOS/Info.plist
 Watch/SirisGymWatch.entitlements
 iOS/SirisOS.entitlements
 Widgets/Info.plist
+
+# iCloud Drive makes "Name 2.ext" copies of files in this folder: never commit them.
+* [0-9].*
+* [0-9]

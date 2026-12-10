@@ -11,8 +11,16 @@ struct SirisGymWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-RestPreview") {
+                RestPreview().environmentObject(model)   // 0.12.1: the rest screen on its own, to check its layout in the simulator
+            } else {
+                NavigationStack { WatchRootView() }.environmentObject(model)
+            }
+            #else
             NavigationStack { WatchRootView() }
                 .environmentObject(model)
+            #endif
         }
     }
 }
@@ -234,3 +242,26 @@ final class WatchModel: ObservableObject {
         defaults.set(workout.flatMap { WatchMessage.encode($0) }, forKey: "workout")
     }
 }
+
+#if DEBUG
+/// The rest screen as it shows mid-workout (a page in the workout's TabView), with made-up numbers: launch the Watch app
+/// in the simulator with `-RestPreview`.
+private struct RestPreview: View {
+    private let rest: Workout.Rest = {
+        let json = #"{"until": \#(Date().addingTimeInterval(72).timeIntervalSinceReferenceDate), "next": "Arnold Press, set 2: 24 kg"}"#
+        return try! JSONDecoder().decode(Workout.Rest.self, from: Data(json.utf8))  // swiftlint:disable:this force_try
+    }()
+
+    @State private var page = 0
+
+    var body: some View {
+        TabView(selection: $page) {
+            Text("Controls").tag(-1)
+            RestView(rest: rest, heartRate: 89, energy: 12).tag(0)
+            Text("Exercises").tag(1)
+        }
+        .tabViewStyle(.page)
+        .containerBackground(Siris.glow(Siris.mint), for: .tabView)
+    }
+}
+#endif
