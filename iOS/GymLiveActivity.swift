@@ -48,6 +48,17 @@ final class GymLiveActivity {
         }
     }
 
+    #if DEBUG
+    /// Debug builds: launched with `-LiveActivityPreview`, put a made-up resting workout on the Lock Screen and in the
+    /// Dynamic Island, to check their layout in the simulator.
+    func preview() {
+        let state = GymActivityState(exercise: "Arnold Press", set: 2, sets: 3, weight: 24, reps: 10, unit: "kg",
+                                     restUntil: Date().addingTimeInterval(95), restNext: "Arnold Press, set 2", done: 4, total: 15)
+        _ = try? Activity.request(attributes: SirisGymAttributes(title: "Push day", workoutID: "preview"),
+                                  content: ActivityContent(state: state, staleDate: nil), pushType: nil)
+    }
+    #endif
+
     func end() {
         shown = nil
         for activity in Activity<SirisGymAttributes>.activities {
