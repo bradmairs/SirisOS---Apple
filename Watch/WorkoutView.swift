@@ -268,6 +268,10 @@ struct ControlsView: View {
                     .font(.system(.title3, design: .rounded).monospacedDigit().weight(.semibold))
                     .foregroundStyle(Siris.accent)
                 Text("\(w.setsLogged) of \(w.setsPlanned) sets").font(.caption2).foregroundStyle(Siris.ink3)
+                if model.health.energy >= 1 {
+                    // 0.9.0: both of Apple's figures for a Traditional Strength Training workout, as the Workout app shows.
+                    CaloriesLine(active: model.health.energy, total: model.health.totalEnergy)
+                }
                 if !model.health.isLive {
                     // 0.6.0: without a running Health workout, watchOS goes back to the watch face.
                     Button { Task { await model.keepOpen() } } label: {
@@ -351,5 +355,20 @@ struct NumberPad: View {
         default:
             if text == "0" { text = key } else if text.count < 6 { text += key }
         }
+    }
+}
+
+/// Active and total calories (0.9.0), the two the Workout app shows for Traditional Strength Training.
+struct CaloriesLine: View {
+    let active: Double
+    let total: Double
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Label("\(Int(active.rounded()))", systemImage: "flame.fill").foregroundStyle(Siris.warning)
+            if total > active { Text("\(Int(total.rounded())) total").foregroundStyle(Siris.ink2) }
+        }
+        .font(.caption2.monospacedDigit())
+        .accessibilityLabel("\(Int(active.rounded())) active calories, \(Int(total.rounded())) total")
     }
 }

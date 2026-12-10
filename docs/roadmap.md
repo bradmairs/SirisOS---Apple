@@ -25,6 +25,7 @@
 - [x] Watch fixes: a working − button, a rest timer that fits, staying on screen until the end, the iPhone's starting numbers per set, a keypad for the weight (0.6.0)
 - [x] No blank pull-up, swipe right for the menu, Face ID for Clarity, notifications once, the workout card expands, the Watch's effort rating (0.7.0, SirisOS 12.29)
 - [x] Watch and iPhone in step with the phone locked (workout mirroring), started on either is on both, the phone follows the Watch to the next exercise, waiting numbers both ways (0.8.0, SirisOS 12.30)
+- [x] Readiness from the night's HRV (`hrv_overnight` worked out on the phone), active and total calories on the Watch, the Fitness Focus how-to (0.9.0, SirisAI 4.44)
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget), Live Activity for the rest timer
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief

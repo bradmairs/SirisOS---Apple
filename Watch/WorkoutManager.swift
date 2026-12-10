@@ -14,6 +14,9 @@ final class WorkoutManager: NSObject, ObservableObject {
     /// Active calories so far (0.5.0). These are Apple's: the Watch works them out for a Traditional Strength
     /// Training workout from your heart rate, movement and Health details, exactly as its own Workout app does.
     @Published var energy: Double = 0
+    /// Total calories so far (0.9.0): active plus resting, both from the same Traditional Strength Training workout,
+    /// as the Workout app's Total Calories.
+    @Published var totalEnergy: Double = 0
 
     var isRunning: Bool { session != nil }
     /// 0.6.0: the Health workout is actually running. That's what keeps SirisGym on the screen when you lower your
@@ -53,6 +56,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         self.session = session
         self.builder = builder
         energy = 0
+        totalEnergy = 0
         lastWorkout = nil
         session.startActivity(with: date)
         isLive = true
@@ -94,6 +98,16 @@ final class WorkoutManager: NSObject, ObservableObject {
         isLive = false
         heartRate = 0
         energy = 0
+        totalEnergy = 0
+    }
+
+    /// The saved workout's active and total calories (0.9.0), for the finished screen.
+    var lastCalories: (active: Double, total: Double)? {
+        guard let w = lastWorkout,
+              let active = w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
+        else { return nil }
+        let basal = w.statistics(for: HKQuantityType(.basalEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+        return (active, active + basal)
     }
 
     /// 0.7.0: rate the effort, 1 (easy) to 10 (all out), as Apple's Workout app asks at the end. It goes on the workout
@@ -136,6 +150,7 @@ final class WorkoutManager: NSObject, ObservableObject {
         if let quantity = builder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity() {
             energy = quantity.doubleValue(for: .kilocalorie())
         }
+        totalEnergy = energy + (builder.statistics(for: HKQuantityType(.basalEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0)
     }
 }
 
@@ -145,15 +160,23 @@ extension WorkoutManager: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
         var bpm: Double?
         var kcal: Double?
+        var basal: Double?
         if collectedTypes.contains(HKQuantityType(.heartRate)) {
             bpm = workoutBuilder.statistics(for: HKQuantityType(.heartRate))?.mostRecentQuantity()?.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
         }
         if collectedTypes.contains(HKQuantityType(.activeEnergyBurned)) {
             kcal = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
         }
+        if collectedTypes.contains(HKQuantityType(.basalEnergyBurned)) {
+            basal = workoutBuilder.statistics(for: HKQuantityType(.basalEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
+        }
         Task { @MainActor in
             if let bpm { self.heartRate = bpm }
             if let kcal { self.energy = kcal }
+            if kcal != nil || basal != nil {
+                let resting = basal ?? (self.totalEnergy - self.energy)
+                self.totalEnergy = self.energy + max(0, resting)
+            }
         }
     }
 }
