@@ -111,13 +111,21 @@ public struct Workout: Codable, Sendable, Equatable {
         rest = nil
     }
 
-    public mutating func skipRest() { rest = nil }
+    public mutating func skipRest() { endRest() }
 
     /// Move to another exercise in the plan (say, the rack's busy).
     public mutating func jump(to index: Int) {
         guard exercises.indices.contains(index) else { return }
         exerciseIndex = index
+        endRest()
+    }
+
+    /// 0.12.4: ending a rest early counts as a change, so the iPhone passes it on to SirisOS. Before, it didn't, and
+    /// the iPhone sent the rest straight back: skip on the Watch and the timer carried on, there and on the phone.
+    private mutating func endRest() {
+        guard rest != nil else { return }
         rest = nil
+        edits = (edits ?? 0) + 1
     }
 
     /// Add an exercise to an empty workout (or one not in the plan) and make it current.

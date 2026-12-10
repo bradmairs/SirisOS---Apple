@@ -109,6 +109,28 @@ final class WorkoutTests: XCTestCase {
         XCTAssertEqual(plan.exercises.first?.weight(forSet: 2), 120)
         XCTAssertEqual(plan.exercises.first?.targetReps, 5)
     }
+
+    /// 0.12.4: a rest skipped on the Watch is a change the iPhone passes on, not one it overwrites.
+    func testSkippingARestCountsAsAChange() {
+        var w = Workout(id: "w1", plan: plan, startedAt: start)
+        w.logSet(weight: 80, reps: 8, at: start)
+        let before = w.edits ?? 0
+        w.skipRest()
+        XCTAssertNil(w.rest)
+        XCTAssertEqual(w.edits, before + 1)
+        w.skipRest()
+        XCTAssertEqual(w.edits, before + 1, "nothing to skip: no change")
+        XCTAssertNil(ActiveBridge.rest(from: w, now: start), "SirisOS is sent no rest")
+    }
+
+    func testMovingOnDuringARestCountsAsAChange() {
+        var w = Workout(id: "w1", plan: plan, startedAt: start)
+        w.logSet(weight: 80, reps: 8, at: start)
+        let before = w.edits ?? 0
+        w.jump(to: 1)
+        XCTAssertNil(w.rest)
+        XCTAssertEqual(w.edits, before + 1)
+    }
 }
 
 final class GymFormatTests: XCTestCase {
