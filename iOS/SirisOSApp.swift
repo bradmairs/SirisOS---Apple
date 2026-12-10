@@ -12,7 +12,12 @@ struct SirisOSApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
-                .task { await model.start() }
+                .task {
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-LiveActivityPreview") { GymLiveActivity.shared.preview(); return }
+                    #endif
+                    await model.start()
+                }
                 .onChange(of: phase) { _, now in
                     if now == .active {
                         AppLock.shared.cameBack()

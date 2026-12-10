@@ -25,11 +25,13 @@ struct SirisGymLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     Label("Set \(state.set)/\(state.sets)", systemImage: "dumbbell.fill").font(.caption).foregroundStyle(.orange)
                 }
-                DynamicIslandExpandedRegion(.trailing) {
-                    RestTimer(state: state).font(.caption.monospacedDigit())
-                }
+                // 0.12.3: the rest under the exercise, not in the trailing corner, where the island's curve cut the
+                // countdown off ("0:3…").
                 DynamicIslandExpandedRegion(.center) {
-                    Text(state.exercise).font(.headline).lineLimit(1)
+                    VStack(spacing: 1) {
+                        Text(state.exercise).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                        IslandRest(state: state)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     GymButtons(state: state)
@@ -88,6 +90,26 @@ struct RestTimer: View {
                 Text(timerInterval: Countdown.range(to: until), countsDown: true).multilineTextAlignment(.trailing)
                 Text("rest").font(.caption2).foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/// 0.12.3: "Rest 0:31" on one line, for the expanded Dynamic Island. A counting-down `Text` takes all the width it's
+/// offered, so it gets a fixed width that fits "10:00" and the line is centred as a whole.
+struct IslandRest: View {
+    let state: GymActivityState
+
+    var body: some View {
+        if let until = state.restUntil, until > Date() {
+            HStack(spacing: 4) {
+                Text("Rest")
+                Text(timerInterval: Countdown.range(to: until), countsDown: true)
+                    .monospacedDigit()
+                    .frame(width: 42, alignment: .leading)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.orange)
+            .fixedSize()
         }
     }
 }
