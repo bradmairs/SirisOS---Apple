@@ -21,7 +21,7 @@ final class GymActivityTests: XCTestCase {
         XCTAssertEqual(state.exercise, "Bench Press")
         XCTAssertEqual(state.set, 1)
         XCTAssertEqual(state.sets, 2)
-        XCTAssertEqual(state.target, "60 kg × 8")
+        XCTAssertEqual(state.target, "60 kg × 6")
         XCTAssertEqual(state.done, 0)
         XCTAssertEqual(state.total, 3)
         XCTAssertNil(state.restUntil)
@@ -35,7 +35,7 @@ final class GymActivityTests: XCTestCase {
         let bench = ticked["entries"]!.array![0]["sets"]!.array!
         XCTAssertEqual(bench.map { $0["done"]?.bool }, [true, false])
         XCTAssertEqual(bench[0]["weight"]?.double, 60)
-        XCTAssertEqual(bench[0]["reps"]?.int, 8)
+        XCTAssertEqual(bench[0]["reps"]?.int, 6)  // the bottom of 6-8, as the Watch shows
         XCTAssertEqual(rest?["total"]?.double, 120)
         XCTAssertEqual(rest?["next"]?.string, "Bench Press, set 2")
 
@@ -49,11 +49,11 @@ final class GymActivityTests: XCTestCase {
     func testChangingTheWeightGoesIntoTheNextSet() {
         let s = ActiveBridge.session(from: Workout(id: "w1", plan: plan, startedAt: start), plan: planJSON)
         let heavier = GymActivity.changeWeight(doc(s), by: 2.5, now: start)!
-        XCTAssertEqual(GymActivity.state(doc(heavier), unit: "kg", now: start)?.target, "62.5 kg × 8")
+        XCTAssertEqual(GymActivity.state(doc(heavier), unit: "kg", now: start)?.target, "62.5 kg × 6")
         let (ticked, _) = GymActivity.tick(doc(heavier), now: start)!
         XCTAssertEqual(ticked["entries"]!.array![0]["sets"]!.array![0]["weight"]?.double, 62.5)
         XCTAssertEqual(GymActivity.changeWeight(doc(s), by: -100, now: start).flatMap { GymActivity.state(doc($0), unit: "kg", now: start)?.target },
-                       "Bodyweight × 8")
+                       "Bodyweight × 6")
     }
 
     func testNothingLeftToTickOnceEverySetIsDone() {
