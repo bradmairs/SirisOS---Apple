@@ -181,6 +181,11 @@ final class HealthSync: ObservableObject {
         export.metrics.append(.init(name: "apple_stand_hour", units: "count", readings: try await standHours(in: window)))
         export.metrics.append(.init(name: "mindful_minutes", units: "min", readings: try await mindfulMinutes(in: window)))
         export.sleep = try await sleep(in: window)
+        // 0.9.0: the night's HRV from the readings taken asleep, for SirisAI's readiness (SirisAI 4.44).
+        let firstDay = calendar.startOfDay(for: window.start)
+        let nights = OvernightHRV.nights(hrv: try await hrvReadings(in: window), sleep: export.sleep, calendar: calendar)
+            .filter { $0.date >= firstDay }
+        export.metrics.append(.init(name: "hrv_overnight", units: "ms", readings: nights))
         export.workouts = try await workouts(in: window)
         return export
     }
@@ -249,6 +254,21 @@ final class HealthSync: ObservableObject {
             byHour[hour, default: 0] += s.endDate.timeIntervalSince(s.startDate) / 60
         }
         return byHour.keys.sorted().map { .qty($0, byHour[$0]!) }
+    }
+
+    /// Every HRV reading, with its time, from the same wider window as sleep (a night starts the evening before).
+    private func hrvReadings(in window: DateInterval) async throws -> [(date: Date, ms: Double)] {
+        let wider = DateInterval(start: window.start.addingTimeInterval(-12 * 3600), end: window.end)
+        let query = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(.heartRateVariabilitySDNN),
+                                         predicate: HKQuery.predicateForSamples(withStart: wider.start, end: wider.end))],
+            sortDescriptors: [SortDescriptor(\.startDate)])
+        let ms = HKUnit.secondUnit(with: .milli)
+        do {
+            return try await query.result(for: store).map { ($0.startDate, $0.quantity.doubleValue(for: ms)) }
+        } catch let error as HKError where error.code == .errorNoData || error.code == .errorAuthorizationNotDetermined {
+            return []
+        }
     }
 
     /// Sleep by stage. When a source (the Watch) gave stages, only staged sources are kept, so a phone's or a bed

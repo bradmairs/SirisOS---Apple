@@ -27,6 +27,7 @@ struct SettingsView: View {
             HealthSection()
             NotificationsSection()
             LockSection()
+            WorkoutFocusSection()
             Section {
                 Button("Unpair this iPhone", role: .destructive) { confirming = true }
             } footer: {
@@ -112,6 +113,22 @@ struct LockSection: View {
             }))
         } footer: {
             Text("Asks when SirisOS opens, and when you come back after five minutes away.")
+        }
+    }
+}
+
+/// 0.9.0: apps can't turn a Focus on, but iOS turns the Fitness Focus on by itself when a workout starts on the Watch,
+/// and a SirisGym workout is a real Health workout on the Watch (mirrored to this iPhone since 0.8.0).
+struct WorkoutFocusSection: View {
+    var body: some View {
+        Section {
+            Text("On your iPhone: Settings → Focus → Fitness (add it with + if it isn't there) → Set a Schedule → Workout, then turn on When a Workout Starts. A SirisGym workout is a real Watch workout, so starting one on either device should turn the Fitness Focus on until it ends (on the Watch too, with Share Across Devices on).")
+                .font(.footnote)
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                Link("Open Settings", destination: url)
+            }
+        } header: {
+            Text("Fitness Focus during a workout")
         }
     }
 }

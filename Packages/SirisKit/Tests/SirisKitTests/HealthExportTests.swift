@@ -78,3 +78,40 @@ final class HealthExportTests: XCTestCase {
         XCTAssertEqual(sent.timeoutInterval, 120)
     }
 }
+
+final class OvernightHRVTests: XCTestCase {
+    let sydney = TimeZone(identifier: "Australia/Sydney")!
+    var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = sydney
+        return c
+    }
+    func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    func testOnlyTheReadingsTakenAsleepCountForTheDayYouWokeUp() {
+        let sleep: [HealthExport.SleepSegment] = [
+            .init(start: at(5, 22, 30), end: at(5, 22, 50), stage: .inBed),  // in bed, not asleep yet
+            .init(start: at(5, 22, 50), end: at(6, 2, 0), stage: .core),
+            .init(start: at(6, 2, 0), end: at(6, 2, 10), stage: .awake),
+            .init(start: at(6, 2, 10), end: at(6, 6, 30), stage: .deep),
+            .init(start: at(6, 14, 0), end: at(6, 14, 40), stage: .core),  // a nap: shorter, so the night stands
+        ]
+        let hrv: [(date: Date, ms: Double)] = [
+            (at(5, 22, 40), 20),  // before falling asleep
+            (at(5, 23, 30), 60),
+            (at(6, 2, 5), 25),    // awake in the night
+            (at(6, 4, 0), 80),
+            (at(6, 6, 45), 30),   // after waking
+            (at(6, 14, 20), 90),  // the nap
+        ]
+        let nights = OvernightHRV.nights(hrv: hrv, sleep: sleep, calendar: calendar)
+        XCTAssertEqual(nights, [.qty(at(6, 0), 70)])
+    }
+
+    func testANightWithNoReadingsAsleepIsLeftOut() {
+        let sleep: [HealthExport.SleepSegment] = [.init(start: at(5, 23), end: at(6, 7), stage: .core)]
+        XCTAssertEqual(OvernightHRV.nights(hrv: [(at(6, 8), 40)], sleep: sleep, calendar: calendar), [])
+    }
+}

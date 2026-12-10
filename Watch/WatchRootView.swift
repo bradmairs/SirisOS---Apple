@@ -76,6 +76,7 @@ struct FinishedView: View {
                     .symbolEffect(.bounce, value: session.id)
                 Text(session.title).font(.system(.headline, design: .rounded)).multilineTextAlignment(.center)
                 Text("\(session.entries.count) exercises · \(sets) sets").font(.footnote).foregroundStyle(Siris.ink2)
+                if let kcal = model.health.lastCalories, kcal.active >= 1 { CaloriesLine(active: kcal.active, total: kcal.total) }
                 if canRate { rate }
                 if saved == true { Text("Effort \(rating), \(EffortScale.word(rating)), saved to Fitness.").font(.caption2).foregroundStyle(Siris.mint) }
                 if saved == false { Text("Couldn't save the effort (it needs watchOS 11).").font(.caption2).foregroundStyle(Siris.warning) }
