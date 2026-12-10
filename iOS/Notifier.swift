@@ -87,7 +87,18 @@ final class Notifier: NSObject, ObservableObject {
         await api.markActive(label: UIDevice.current.name)
         await collect()
         try? await UNUserNotificationCenter.current().setBadgeCount(0)
+        // 0.7.0: while the app is open, look every 30 seconds, not only when it comes back.
+        foreground?.cancel()
+        foreground = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { break }
+                await self?.collect()
+            }
+        }
     }
+
+    private var foreground: Task<Void, Never>?
 
     func collect() async {
         guard enabled, !collecting, await api.isPaired else { return }
