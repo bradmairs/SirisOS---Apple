@@ -38,7 +38,7 @@ struct SirisGymLiveActivity: Widget {
                 Image(systemName: "dumbbell.fill").foregroundStyle(.orange)
             } compactTrailing: {
                 if let until = state.restUntil, until > Date() {
-                    Text(timerInterval: Date()...until, countsDown: true).monospacedDigit().frame(maxWidth: 44)
+                    Text(timerInterval: Countdown.range(to: until), countsDown: true).monospacedDigit().frame(maxWidth: 44)
                 } else {
                     Text("\(state.set)/\(state.sets)").monospacedDigit()
                 }
@@ -85,7 +85,7 @@ struct RestTimer: View {
     var body: some View {
         if let until = state.restUntil, until > Date() {
             VStack(alignment: .trailing, spacing: 0) {
-                Text(timerInterval: Date()...until, countsDown: true).multilineTextAlignment(.trailing)
+                Text(timerInterval: Countdown.range(to: until), countsDown: true).multilineTextAlignment(.trailing)
                 Text("rest").font(.caption2).foregroundStyle(.secondary)
             }
         }
