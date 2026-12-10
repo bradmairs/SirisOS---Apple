@@ -39,16 +39,34 @@ struct SirisGymLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: "dumbbell.fill").foregroundStyle(.orange)
             } compactTrailing: {
-                if let until = state.restUntil, until > Date() {
-                    Text(timerInterval: Countdown.range(to: until), countsDown: true).monospacedDigit().frame(maxWidth: 44)
+                if let until = restUntil(context) {
+                    Text(timerInterval: Countdown.range(to: until), countsDown: true)
+                        .monospacedDigit().multilineTextAlignment(.trailing).frame(width: 42).foregroundStyle(.orange)
                 } else {
                     Text("\(state.set)/\(state.sets)").monospacedDigit()
                 }
             } minimal: {
-                Image(systemName: "dumbbell.fill").foregroundStyle(.orange)
+                // 0.12.5: with another Live Activity going (music, say), iOS shows only this. During a rest it's the
+                // countdown, so the rest shows without opening anything; otherwise the dumbbell.
+                if let until = restUntil(context) {
+                    Text(timerInterval: Countdown.range(to: until), countsDown: true)
+                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .minimumScaleFactor(0.6).lineLimit(1)
+                        .multilineTextAlignment(.center).frame(width: 34)
+                        .foregroundStyle(.orange)
+                } else {
+                    Image(systemName: "dumbbell.fill").foregroundStyle(.orange)
+                }
             }
         }
     }
+}
+
+/// The rest's end while it's running. The activity goes stale when the rest ends (0.12.5), so this is nil then, without
+/// the app having to update it.
+private func restUntil(_ context: ActivityViewContext<SirisGymAttributes>) -> Date? {
+    guard !context.isStale, let until = context.state.restUntil, until > Date() else { return nil }
+    return until
 }
 
 struct GymLockScreen: View {
