@@ -25,6 +25,7 @@ struct SettingsView: View {
                 Section { Text(compatibility).foregroundStyle(.orange) }
             }
             HealthSection()
+            TrailPhotosSection()
             NotificationsSection()
             LockSection()
             WorkoutFocusSection()

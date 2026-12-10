@@ -153,6 +153,7 @@ final class AppModel: ObservableObject {
         await syncWatch()
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
+        await TrailPhotoSync.shared.syncIfDue(api: api)  // 0.10.0
     }
 
     /// Today's SirisGym plan to the Watch, without opening the SirisGym screen (0.2.0).

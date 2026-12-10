@@ -149,14 +149,30 @@ public actor APIClient {
         try Self.decoder.decode(T.self, from: await request("POST", path, body: Self.encoder.encode(body)))
     }
 
-    func request(_ method: String, _ path: String, body: Data?, timeout: TimeInterval = 20) async throws -> Data {
+    func request(_ method: String, _ path: String, body: Data?, timeout: TimeInterval = 20,
+                 contentType: String = "application/json") async throws -> Data {
         guard let credentials = store.load() else { throw APIError.notPaired }
         do {
-            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials), timeout: timeout)
+            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials), timeout: timeout,
+                                 contentType: contentType)
         } catch APIError.server(401, _) {
             token = nil
-            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials), timeout: timeout)
+            return try await raw(credentials.server, method, path, body: body, bearer: try await session(credentials), timeout: timeout,
+                                 contentType: contentType)
         }
+    }
+
+    /// 0.10.0: the recent walks that want photos from Apple Photos (SirisOS 12.31).
+    public func walksWantingPhotos() async throws -> PhotoWalks {
+        try await get("/api/v1/trails/apple-photos")
+    }
+
+    /// 0.10.0: one Apple Photos picture to a walk. The server skips one it already has, or that was removed.
+    public func uploadWalkPhoto(_ upload: WalkPhotoUpload) async throws -> UploadedPhoto {
+        let form = upload.form()
+        let data = try await request("POST", "/api/v1/trails/\(upload.walkID)/photos", body: form.finished(), timeout: 60,
+                                     contentType: form.contentType)
+        return try Self.decoder.decode(UploadedPhoto.self, from: data)
     }
 
     private func session(_ credentials: Credentials) async throws -> String {
@@ -175,14 +191,14 @@ public actor APIClient {
     }
 
     private func raw(_ server: URL, _ method: String, _ path: String, body: Data?, bearer: String?,
-                     timeout: TimeInterval = 20) async throws -> Data {
+                     timeout: TimeInterval = 20, contentType: String = "application/json") async throws -> Data {
         guard let url = URL(string: server.absoluteString + path) else { throw APIError.offline("bad address") }
         var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
             req.httpBody = body
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue(contentType, forHTTPHeaderField: "Content-Type")
         }
         if let bearer { req.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
         let data: Data
