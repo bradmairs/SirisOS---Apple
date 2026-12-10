@@ -67,16 +67,22 @@ public struct LiveWorkoutFeed: Equatable, Sendable {
             handled = true
         }
         if let id = message[WatchMessage.liveEndedKey] as? String {
-            if workout?.id == id {
-                endedHow = message[WatchMessage.howKey] as? String ?? ActiveEnd.finished.rawValue
-                ended = endedHow == ActiveEnd.discarded.rawValue ? nil : workout
-                workout = nil
-                heartRate = 0
-            }
+            end(id, how: message[WatchMessage.howKey] as? String ?? ActiveEnd.finished.rawValue)
             handled = true
         }
         if handled { heardAt = now }
         return handled
+    }
+
+    /// The workout's over. 0.12.7: the iPhone also calls this itself when it learns that some other way (SirisOS has
+    /// it ended, or the Watch's Health workout stopped), so the live bar goes even if the Watch's own "ended" message
+    /// never arrives. Nothing happens for another workout, or one already ended.
+    public mutating func end(_ id: String, how: String) {
+        guard workout?.id == id else { return }
+        endedHow = how
+        ended = how == ActiveEnd.discarded.rawValue ? nil : workout
+        workout = nil
+        heartRate = 0
     }
 
     /// Forget the summary once it's been seen.

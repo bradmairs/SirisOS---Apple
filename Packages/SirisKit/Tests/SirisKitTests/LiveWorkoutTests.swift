@@ -7,6 +7,24 @@ final class LiveWorkoutTests: XCTestCase {
         PlanExercise(exercise: "ohp", name: "Overhead Press", sets: 1, reps: "10", rest_s: 60),
     ], mode_note: nil)
 
+    /// 0.12.7: the iPhone ends the live bar itself when it learns the workout's over, without the Watch's message.
+    func testTheIPhoneCanEndTheLiveWorkoutItself() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        var workout = Workout(id: "w1", plan: plan, startedAt: t0)
+        workout.logSet(weight: 80, reps: 8, at: t0)
+        var feed = LiveWorkoutFeed()
+        feed.receive(WatchMessage.live(workout, heartRate: 120, at: t0), now: t0)
+        feed.end("other", how: "finished")
+        XCTAssertTrue(feed.isLive, "another workout's end changes nothing")
+        feed.end("w1", how: "finished")
+        XCTAssertFalse(feed.isLive)
+        XCTAssertEqual(feed.heartRate, 0)
+        XCTAssertEqual(feed.ended?.id, "w1", "the summary shows")
+        feed.receive(WatchMessage.ended("w1", how: .finished), now: t0)  // the Watch's own message, late
+        XCTAssertEqual(feed.ended?.id, "w1")
+        XCTAssertFalse(feed.isLive)
+    }
+
     func testTheIPhoneFollowsTheWatch() {
         let t0 = Date(timeIntervalSince1970: 1_000_000)
         var workout = Workout(id: "w1", plan: plan, startedAt: t0)
