@@ -110,6 +110,17 @@ final class WorkoutTests: XCTestCase {
         XCTAssertEqual(plan.exercises.first?.targetReps, 5)
     }
 
+    /// 0.12.6: the rest screen shows the next exercise, and the set with its weight and reps.
+    func testUpNextAfterASet() {
+        var w = Workout(id: "w1", plan: plan, startedAt: start)
+        w.logSet(weight: 80, reps: 8, at: start)
+        XCTAssertEqual(w.upNext(unit: "kg"), UpNext(exercise: "Bench Press", set: "Set 2 of 2 · 77.5 kg × 6"))
+        w.logSet(weight: 77.5, reps: 7, at: start.addingTimeInterval(200))
+        XCTAssertEqual(w.upNext(unit: "kg"), UpNext(exercise: "Overhead Press", set: "Set 1 of 1 · 40 kg × 8"))
+        w.logSet(weight: 40, reps: 10, at: start.addingTimeInterval(400))
+        XCTAssertEqual(w.upNext(unit: "kg")?.set, "Set 2 · 40 kg × 8", "an extra set: no 'of'")
+    }
+
     /// 0.12.4: a rest skipped on the Watch is a change the iPhone passes on, not one it overwrites.
     func testSkippingARestCountsAsAChange() {
         var w = Workout(id: "w1", plan: plan, startedAt: start)

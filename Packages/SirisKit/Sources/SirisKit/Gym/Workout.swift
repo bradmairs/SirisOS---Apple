@@ -150,3 +150,23 @@ public struct Workout: Codable, Sendable, Equatable {
 extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
+
+/// 0.12.6: what comes after the rest, for the Watch's rest screen: the exercise, then the set with its weight and reps.
+public struct UpNext: Equatable, Sendable {
+    public let exercise: String
+    /// "Set 2 of 3 · 24 kg × 10", "Set 1 of 3 · Bodyweight × 12".
+    public let set: String
+
+    public init(exercise: String, set: String) { self.exercise = exercise; self.set = set }
+}
+
+extension Workout {
+    public func upNext(unit: String) -> UpNext? {
+        guard !isFinished, let ex = current else { return nil }
+        let number = setsDone + 1
+        let of = ex.sets >= number ? "Set \(number) of \(ex.sets)" : "Set \(number)"
+        let weight = nextWeight.map { $0 == 0 ? "Bodyweight" : "\(GymFormat.number($0)) \(unit)" }
+        let target = weight.map { "\($0) × \(nextReps)" } ?? "× \(nextReps)"
+        return UpNext(exercise: ex.name, set: "\(of) · \(target)")
+    }
+}
