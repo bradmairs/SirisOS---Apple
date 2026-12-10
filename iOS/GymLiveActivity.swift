@@ -32,7 +32,7 @@ final class GymLiveActivity {
         if let activity = current, activity.attributes.workoutID == id {
             guard state != shown else { return }
             shown = state
-            Task { await activity.update(ActivityContent(state: state, staleDate: nil)) }
+            Task { await activity.update(Self.content(state)) }
             return
         }
         end()
@@ -40,7 +40,7 @@ final class GymLiveActivity {
         let title = doc.session?["title"]?.string ?? "SirisGym"
         do {
             _ = try Activity.request(attributes: SirisGymAttributes(title: title, workoutID: id),
-                                     content: ActivityContent(state: state, staleDate: nil), pushType: nil)
+                                     content: Self.content(state), pushType: nil)
             started.insert(id)
             shown = state
         } catch {
@@ -55,9 +55,15 @@ final class GymLiveActivity {
         let state = GymActivityState(exercise: "Arnold Press", set: 2, sets: 3, weight: 24, reps: 10, unit: "kg",
                                      restUntil: Date().addingTimeInterval(95), restNext: "Arnold Press, set 2", done: 4, total: 15)
         _ = try? Activity.request(attributes: SirisGymAttributes(title: "Push day", workoutID: "preview"),
-                                  content: ActivityContent(state: state, staleDate: nil), pushType: nil)
+                                  content: Self.content(state), pushType: nil)
     }
     #endif
+
+    /// 0.12.5: the activity goes stale when the rest ends, so the Dynamic Island swaps the countdown for the dumbbell
+    /// then, even with the app closed.
+    private static func content(_ state: GymActivityState) -> ActivityContent<GymActivityState> {
+        ActivityContent(state: state, staleDate: state.restUntil.flatMap { $0 > Date() ? $0 : nil })
+    }
 
     func end() {
         shown = nil
