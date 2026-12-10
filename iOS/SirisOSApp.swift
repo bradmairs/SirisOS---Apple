@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             WorkoutMirror.shared.listen()
             HealthSync.shared.startObserving()
             Notifier.shared.start()  // 0.4.0: notifications and background refresh
+            GymLiveActivity.shared.install()  // 0.11.0: the Lock Screen's buttons
         }
         return true
     }

@@ -15,8 +15,10 @@ final class GymSync {
     private unowned let model: AppModel
     private let defaults = UserDefaults.standard
 
-    /// SirisOS's copy, as last read.
-    private(set) var doc: ActiveWorkout?
+    /// SirisOS's copy, as last read. 0.11.0: and on the Lock Screen.
+    private(set) var doc: ActiveWorkout? {
+        didSet { GymLiveActivity.shared.show(doc, unit: model.gymUnit) }
+    }
     /// How many of the Watch's own changes have been passed on, by workout. See `Workout.edits`.
     private var watchEdits: [String: Int] = [:]
     private var sentToWatch: (workout: Workout, at: Date)?

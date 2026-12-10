@@ -27,8 +27,9 @@
 - [x] Watch and iPhone in step with the phone locked (workout mirroring), started on either is on both, the phone follows the Watch to the next exercise, waiting numbers both ways (0.8.0, SirisOS 12.30)
 - [x] Readiness from the night's HRV (`hrv_overnight` worked out on the phone), active and total calories on the Watch, the Fitness Focus how-to (0.9.0, SirisAI 4.44)
 - [x] Walk photos from Apple Photos added to SirisTrails by date, time and route (0.10.0, SirisOS 12.31)
+- [x] SirisGym on the Lock Screen and in the Dynamic Island: the set, its weight, the rest, and Done, − and + buttons (0.11.0)
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
-- [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget), Live Activity for the rest timer
+- [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget)
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief
 - [ ] Offline: a local copy of tasks, habits and the gym history (see [offline.md](offline.md))
 
