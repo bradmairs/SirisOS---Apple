@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.10.0"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "0.11.0"
+    CURRENT_PROJECT_VERSION: "14"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -22,10 +22,11 @@ targets:
   SirisOS:
     type: application
     platform: iOS
-    sources: [iOS]
+    sources: [iOS, Shared]
     dependencies:
       - package: SirisKit
       - sdk: HealthKit.framework
+      - target: SirisWidgets  # 0.11.0: SirisGym's Live Activity
       - target: SirisGymWatch
         embed: true
         codeSign: true
@@ -50,6 +51,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_NSHealthShareUsageDescription: "SirisOS reads your activity, rings, heart rate, sleep, body measurements and workouts from Apple Health and sends them to your own SirisOS server, for readiness, training and SirisAI."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "SirisOS doesn't write to Apple Health from the iPhone; SirisGym on the Watch saves its workouts."
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "SirisOS adds the photos you take on a walk or hike to it in SirisTrails, on your own SirisOS server. It never changes your library."
         TARGETED_DEVICE_FAMILY: "1"
     entitlements:
@@ -58,6 +60,26 @@ targets:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
+  SirisWidgets:
+    # 0.11.0: the SirisGym Live Activity (Lock Screen and Dynamic Island). Its buttons run in the app.
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    dependencies:
+      - package: SirisKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: SirisOS
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
   SirisGymWatch:
     type: application
     platform: watchOS
