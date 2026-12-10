@@ -30,6 +30,12 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in await WatchModel.shared.startFromPhone() }
     }
+
+    /// 0.12.2: watchOS relaunches a workout app that closed with its Health workout still going, and says so here.
+    /// Pick the workout up again at once, so SirisGym is back on the screen rather than the watch face.
+    func handleActiveWorkoutRecovery() {
+        Task { @MainActor in await WatchModel.shared.recoverWorkout() }
+    }
 }
 
 /// The Watch's state: today's plan from the iPhone, the workout in progress, and its rest haptic.
@@ -73,7 +79,7 @@ final class WatchModel: ObservableObject {
             Task { @MainActor in await self?.receiveRemote(copy) }
         }
         connector.activate()
-        if workout != nil { Task { await health.recover() } }  // the app was closed mid-workout
+        if workout != nil { Task { await recoverWorkout() } }  // the app was closed mid-workout
         // The heart rate lives on the workout manager: redraw when it changes.
         healthChanges = health.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         // 0.4.0: heart rate to the iPhone's live screen, every 5 seconds at most.
@@ -89,6 +95,23 @@ final class WatchModel: ObservableObject {
             Task { @MainActor in await self?.keepOpen() }
         }
     }
+
+    /// The app was closed mid-workout (0.12.2): the same Health workout if watchOS kept it, else a new one, so the
+    /// workout carries on and SirisGym stays on the screen. Before 0.12.2 nothing started a new one when there was
+    /// nothing to recover, and the Watch went to the watch face for the rest of the workout.
+    func recoverWorkout() async {
+        // Once at a time: the launch and watchOS's recovery call can both ask, and two at once could start a second workout.
+        if let recovering { return await recovering.value }
+        let task = Task { @MainActor in
+            await health.recover()
+            await keepOpen()
+        }
+        recovering = task
+        await task.value
+        recovering = nil
+    }
+
+    private var recovering: Task<Void, Never>?
 
     /// Start the Health workout again if it isn't running and a workout is going (0.6.0).
     func keepOpen() async {

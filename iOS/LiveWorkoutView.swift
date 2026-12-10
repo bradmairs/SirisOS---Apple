@@ -181,7 +181,7 @@ private struct RestCard: View {
             Image(systemName: "timer").font(.title2).foregroundStyle(Siris.mint)
             VStack(alignment: .leading, spacing: 2) {
                 Text("RESTING").font(.caption2.weight(.semibold)).foregroundStyle(Siris.ink3)
-                Text(timerInterval: Date()...rest.until, countsDown: true)
+                Text(timerInterval: Countdown.range(to: rest.until), countsDown: true)
                     .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
                     .foregroundStyle(Siris.mint)
                 if !rest.next.isEmpty { Text("Next: \(rest.next)").font(.footnote).foregroundStyle(Siris.ink2) }
