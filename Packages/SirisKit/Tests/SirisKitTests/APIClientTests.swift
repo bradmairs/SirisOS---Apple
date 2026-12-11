@@ -115,9 +115,10 @@ final class WebSessionTests: XCTestCase {
     func testGivesTheSessionAndItsUser() async throws {
         let server = FakeServer()
         server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600,"username":"brad"}"#))
-        let api = APIClient(store: MemoryCredentialStore(creds), transport: server)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let api = APIClient(store: MemoryCredentialStore(creds), transport: server, now: { start })
         let web = try await api.webSession()
-        XCTAssertEqual(web, WebSession(token: "t1", user: "brad"))
+        XCTAssertEqual(web, WebSession(token: "t1", user: "brad", until: start.addingTimeInterval(3600 - 60)))
         _ = try await api.webSession()
         XCTAssertEqual(server.seen.count, 1, "a session that hasn't run out is reused")
     }
@@ -163,5 +164,30 @@ final class CancelledTests: XCTestCase {
         } catch {
             XCTFail("got \(error)")
         }
+    }
+}
+
+/// 0.13.1: the page opens at once on a session that's still good from last time.
+final class PageSessionTests: XCTestCase {
+    let server = URL(string: "https://sirisos.home")!
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    func testUsableWithTimeToSpareOnTheSameServer() {
+        XCTAssertTrue(PageSession(server: server, until: now.addingTimeInterval(30 * 60)).usable(for: server, now: now))
+        XCTAssertFalse(PageSession(server: server, until: now.addingTimeInterval(60)).usable(for: server, now: now), "about to run out")
+        XCTAssertFalse(PageSession(server: server, until: now.addingTimeInterval(-60)).usable(for: server, now: now), "run out")
+        XCTAssertFalse(PageSession(server: URL(string: "https://other.home")!, until: now.addingTimeInterval(1800)).usable(for: server, now: now),
+                       "paired with another server since")
+    }
+
+    func testKeptBetweenLaunches() {
+        let defaults = UserDefaults(suiteName: "PageSessionTests")!
+        defaults.removePersistentDomain(forName: "PageSessionTests")
+        XCTAssertNil(PageSession.load(from: defaults))
+        let kept = PageSession(server: server, until: now)
+        kept.save(to: defaults)
+        XCTAssertEqual(PageSession.load(from: defaults), kept)
+        PageSession.forget(in: defaults)
+        XCTAssertNil(PageSession.load(from: defaults))
     }
 }

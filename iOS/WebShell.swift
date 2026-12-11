@@ -72,6 +72,14 @@ final class WebShell: NSObject, ObservableObject {
         state = .loading
         guard let server = await api.credentials?.server else { return }
         self.server = server
+        // 0.13.1: the page still has a good session from last time: open it now, and get a new one alongside, instead
+        // of waiting on SirisOS before showing anything.
+        if webView.url == nil, PageSession.load()?.usable(for: server) == true {
+            webView.load(URLRequest(url: server))
+            startRenewing()
+            Task { await self.refresh(on: server) }
+            return
+        }
         do {
             let session = try await api.webSession()
             install(session, on: server)
@@ -113,6 +121,28 @@ final class WebShell: NSObject, ObservableObject {
         }
     }
 
+    /// A new session into the page while it opens (0.13.1), for its next load and requests.
+    private func refresh(on server: URL) async {
+        do {
+            let session = try await api.webSession()
+            let source = install(session, on: server)
+            _ = try? await webView.evaluateJavaScript(source)
+        } catch APIError.unpaired {
+            PageSession.forget()
+            onUnpaired()
+        } catch {
+            // Offline: the page keeps the one it has.
+        }
+    }
+
+    /// 0.13.1: until the page is showing (or failed), or `seconds` at most, so the app's own start-up work waits for it.
+    func shown(within seconds: Double) async {
+        let deadline = Date().addingTimeInterval(seconds)
+        while state == .loading, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+    }
+
     private var timer: Timer?
 
     func startRenewing() {
@@ -138,6 +168,7 @@ final class WebShell: NSObject, ObservableObject {
         })();
         """
         controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if let until = session.until { PageSession(server: server, until: until).save() }  // 0.13.1
         return source
     }
 

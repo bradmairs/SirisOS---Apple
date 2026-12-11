@@ -45,6 +45,14 @@ struct SessionToken: Decodable {
 public struct WebSession: Equatable, Sendable {
     public let token: String
     public let user: String
+    /// 0.13.1: when it runs out, so the next launch can open the page straight away while it's still good.
+    public let until: Date?
+
+    public init(token: String, user: String, until: Date? = nil) {
+        self.token = token
+        self.user = user
+        self.until = until
+    }
 }
 
 struct ClaimResponse: Decodable {
@@ -124,7 +132,7 @@ public actor APIClient {
         if fresh { token = nil }
         let value = try await session(credentials)
         if username == nil { token = nil; _ = try await session(credentials) }  // the claim's session came from an older server
-        return WebSession(token: token?.value ?? value, user: username ?? "")
+        return WebSession(token: token?.value ?? value, user: username ?? "", until: token?.until)
     }
 
     /// Apple Health and Fitness, in Health Auto Export's JSON (SirisOS 12.24), for SirisAI. Big: two minutes to answer.
