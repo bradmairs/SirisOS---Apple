@@ -1,5 +1,7 @@
 import AppIntents
 import SirisKit
+import UIKit
+import UniformTypeIdentifiers
 
 /// Siri and Shortcuts (0.3.0): "Send my health to SirisOS" runs without opening the app, and "Open SirisGym" goes
 /// straight to the app's own screens.
@@ -29,11 +31,55 @@ struct OpenGymIntent: AppIntent {
     }
 }
 
+/// 0.13.0: "Log a work trip": opens the trip screen, starting from the last odometer reading.
+struct LogWorkTripIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log a work trip"
+    static let description = IntentDescription("Opens SirisOS's car logbook to log a work trip by its odometer readings.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        QuickAction.pending = QuickAction.trip
+        NotificationCenter.default.post(name: QuickAction.notification, object: QuickAction.trip)
+        return .result()
+    }
+}
+
+/// 0.13.0: a receipt for SirisAI to read into a car expense, without opening the app. In a Shortcut set to show in the
+/// Share Sheet ("Receive images and PDFs"), it's the Share Sheet's "Car receipt"; on its own, it opens the camera.
+struct CarReceiptIntent: AppIntent {
+    static let title: LocalizedStringResource = "Read a car receipt"
+    static let description = IntentDescription("SirisAI reads a fuel docket or receipt and adds it to your car logbook, marked to check.")
+
+    // iOS 17: the type list is by identifier, as literals (the UTType form is iOS 18).
+    @Parameter(title: "Receipt", supportedTypeIdentifiers: ["public.image", "com.adobe.pdf"])
+    var file: IntentFile?
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let file else {
+            // iOS 17 has no way to ask to open the app part-way through, so say where the camera is.
+            return .result(dialog: "Give it a photo or PDF of the receipt. To photograph one, press and hold the SirisOS icon and tap Car receipt.")
+        }
+        let isPDF = file.type?.conforms(to: .pdf) ?? file.filename.lowercased().hasSuffix(".pdf")
+        var data = file.data
+        if !isPDF, let image = UIImage(data: data), let jpeg = CarReceiptView.jpeg(image) { data = jpeg }
+        guard data.count <= ReceiptUpload.maxBytes else { return .result(dialog: "That file is over 20 MB.") }
+        let upload = ReceiptUpload(data: data, filename: isPDF ? file.filename : "receipt.jpg", type: isPDF ? "application/pdf" : "image/jpeg")
+        let read = try await AppModel.shared.api.readCarReceipt(upload)
+        return .result(dialog: IntentDialog(stringLiteral: read.summary))
+    }
+}
+
 struct SirisOSShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SendHealthIntent(), phrases: ["Send my health to \(.applicationName)", "Sync \(.applicationName) health"],
                     shortTitle: "Send Health", systemImageName: "heart.text.square")
         AppShortcut(intent: OpenGymIntent(), phrases: ["Open SirisGym in \(.applicationName)", "Start the gym in \(.applicationName)"],
                     shortTitle: "SirisGym", systemImageName: "dumbbell")
+        AppShortcut(intent: LogWorkTripIntent(), phrases: ["Log a work trip in \(.applicationName)", "Log a trip in \(.applicationName)"],
+                    shortTitle: "Work Trip", systemImageName: "car")
+        AppShortcut(intent: CarReceiptIntent(), phrases: ["Add a car receipt to \(.applicationName)", "Scan a fuel docket in \(.applicationName)"],
+                    shortTitle: "Car Receipt", systemImageName: "doc.text.viewfinder")
     }
 }

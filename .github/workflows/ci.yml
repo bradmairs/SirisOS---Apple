@@ -29,10 +29,12 @@ jobs:
           set -o pipefail
           xcodebuild build -project SirisOS.xcodeproj -scheme SirisOS \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO | tail -40
+            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40; tail -40 build.log; exit 1; }
+          tail -40 build.log
       - name: Build the Watch app alone (simulator, unsigned)
         run: |
           set -o pipefail
           xcodebuild build -project SirisOS.xcodeproj -scheme SirisGymWatch \
             -destination 'generic/platform=watchOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO | tail -40
+            CODE_SIGNING_ALLOWED=NO > watch.log 2>&1 || { grep -E "error:" watch.log | sort -u | head -40; tail -40 watch.log; exit 1; }
+          tail -40 watch.log
