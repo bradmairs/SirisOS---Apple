@@ -51,8 +51,8 @@ struct CarReceiptIntent: AppIntent {
     static let title: LocalizedStringResource = "Read a car receipt"
     static let description = IntentDescription("SirisAI reads a fuel docket or receipt and adds it to your car logbook, marked to check.")
 
-    // iOS 17: the type list is by identifier (the UTType form is iOS 18).
-    @Parameter(title: "Receipt", supportedTypeIdentifiers: [UTType.image.identifier, UTType.pdf.identifier])
+    // iOS 17: the type list is by identifier, as literals (the UTType form is iOS 18).
+    @Parameter(title: "Receipt", supportedTypeIdentifiers: ["public.image", "com.adobe.pdf"])
     var file: IntentFile?
 
     @MainActor
