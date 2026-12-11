@@ -115,7 +115,9 @@ final class AppModel: ObservableObject {
     let outbox = Outbox.standard()
     let watch = PhoneConnector()
 
-    @Published var paired = false
+    /// 0.13.1: read from the Keychain as the app starts, so SirisOS's screen (and its page) is there from the first
+    /// frame, not the pairing screen for a moment first. `start()` reads it again.
+    @Published var paired = KeychainCredentialStore().load() != nil
     @Published var server: String = ""
     @Published var waiting = 0
     @Published var notice: String?
@@ -127,6 +129,10 @@ final class AppModel: ObservableObject {
     @Published var live = LiveWorkoutFeed()
     @Published var showingLive = false
     @Published var gymUnit = "kg"
+    /// 0.13.1: a Home Screen quick action or Siri asked for a screen, once SirisOS knows it's paired.
+    @Published var requested: String?
+    /// 0.13.1: until start-up's work is done, coming back to the app has nothing more to do (start-up does it).
+    private var launching = true
 
     init() {
         watch.onSession = { [weak self] session in
@@ -155,10 +161,21 @@ final class AppModel: ObservableObject {
         server = await api.credentials?.server.host ?? ""
         watch.activate()
         QuickAction.install()
+        // 0.13.1: a quick action that launched the app waited here for the pairing to be known; before, it was
+        // thrown away because the app didn't know it was paired yet, so the app opened as if it hadn't been asked.
+        if let asked = QuickAction.pending, paired { requested = asked }
+        QuickAction.pending = nil
+        // 0.13.1: SirisOS's page first. The rest waits until it shows (3 s at most), so it doesn't hold the page up,
+        // and runs once: coming back to the app at launch used to start all of it a second time alongside.
+        if paired { await web.shown(within: 3) }
         await checkVersions()
         await flush()
         await syncWatch()
         if paired { gymSync.start() }
+        launching = false
+        await HealthSync.shared.syncIfDue()
+        await Notifier.shared.cameBack()
+        await TrailPhotoSync.shared.syncIfDue(api: api)
     }
 
     /// 0.8.0: the Watch started a workout and mirrored it here (iOS may have just started the app for it): link up and
@@ -187,6 +204,7 @@ final class AppModel: ObservableObject {
 
     /// Back in the app: send anything waiting, give the Watch today's plan, and send Apple Health.
     func cameBack() async {
+        guard !launching else { return }  // 0.13.1: start-up is doing all this already
         if paired { await web.renew(); gymSync.start() }
         await flush()
         await syncWatch()
@@ -236,6 +254,7 @@ final class AppModel: ObservableObject {
 
     func forget() async {
         await api.forget()
+        PageSession.forget()  // 0.13.1
         paired = false
         server = ""
     }
@@ -313,13 +332,15 @@ struct RootView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { note in
-            if note.object as? String == QuickAction.native, model.paired { showingNative = true }
-            if let which = QuickAction.car(note.object as? String), model.paired { open(which) }
-        }
-        .onAppear {
-            if QuickAction.pending == QuickAction.native, model.paired { showingNative = true }
-            if let which = QuickAction.car(QuickAction.pending), model.paired { open(which) }
+            // The app was already running: straight there. (At launch, start-up hands it over once it knows the pairing.)
+            guard let type = note.object as? String, model.paired else { return }
             QuickAction.pending = nil
+            show(type)
+        }
+        .onChange(of: model.requested) { _, asked in
+            guard let asked else { return }
+            model.requested = nil
+            show(asked)
         }
     }
 }
@@ -330,6 +351,28 @@ extension RootView {
         showingNative = false
         model.showingLive = false
         car = which
+    }
+
+    /// 0.13.1: the screen a quick action or Siri asked for. At launch SirisOS's screen has only just appeared, so it
+    /// waits a moment for it to be ready to show a sheet; and with Face ID on, it waits until SirisOS is unlocked, so
+    /// the app's own screens never show over the lock.
+    func show(_ type: String) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            let lock = AppLock.shared
+            let giveUp = Date().addingTimeInterval(60)
+            while lock.enabled && lock.locked && Date() < giveUp {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            guard model.paired, !(lock.enabled && lock.locked) else { return }
+            if type == QuickAction.native {
+                car = nil
+                model.showingLive = false
+                showingNative = true
+            } else if let which = QuickAction.car(type) {
+                open(which)
+            }
+        }
     }
 }
 

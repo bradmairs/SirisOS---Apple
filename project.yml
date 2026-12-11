@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.13.0"
-    CURRENT_PROJECT_VERSION: "23"
+    MARKETING_VERSION: "0.13.1"
+    CURRENT_PROJECT_VERSION: "24"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
