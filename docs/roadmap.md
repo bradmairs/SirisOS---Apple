@@ -29,6 +29,7 @@
 - [x] Walk photos from Apple Photos added to SirisTrails by date, time and route (0.10.0, SirisOS 12.31)
 - [x] SirisGym on the Lock Screen and in the Dynamic Island: the set, its weight, the rest, and Done, − and + buttons (0.11.0)
 - [x] Instant notifications through Apple's push service, with their buttons (0.12.0, SirisOS 12.32 and an APNs key)
+- [x] The car logbook from the Home Screen and Siri: log a work trip, and a receipt read by SirisAI (0.13.0, SirisOS 12.33 to 12.35)
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget)
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief

@@ -38,14 +38,29 @@ struct SirisOSApp: App {
 /// Home Screen quick actions (long-press the app icon): "SirisGym and settings" opens the app's own screens.
 enum QuickAction {
     static let native = "com.bradmairs.sirisos.native"
+    static let trip = "com.bradmairs.sirisos.trip"  // 0.13.0: the car logbook
+    static let receipt = "com.bradmairs.sirisos.receipt"
     static let notification = Notification.Name("SirisOSQuickAction")
     @MainActor static var pending: String?
 
     @MainActor static func install() {
         UIApplication.shared.shortcutItems = [
+            UIApplicationShortcutItem(type: trip, localizedTitle: "Log a work trip", localizedSubtitle: "Odometer, start and end",
+                                      icon: UIApplicationShortcutIcon(systemImageName: "car"), userInfo: nil),
+            UIApplicationShortcutItem(type: receipt, localizedTitle: "Car receipt", localizedSubtitle: "SirisAI reads it",
+                                      icon: UIApplicationShortcutIcon(systemImageName: "doc.text.viewfinder"), userInfo: nil),
             UIApplicationShortcutItem(type: native, localizedTitle: "SirisGym and settings", localizedSubtitle: "The app's own screens",
                                       icon: UIApplicationShortcutIcon(systemImageName: "gearshape"), userInfo: nil),
         ]
+    }
+
+    /// 0.13.0: the car screen a quick action or Siri asked for, if any.
+    static func car(_ type: String?) -> CarSheet? {
+        switch type {
+        case trip: return .trip
+        case receipt: return .receipt
+        default: return nil
+        }
     }
 }
 
@@ -268,6 +283,7 @@ final class AppModel: ObservableObject {
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @State private var showingNative = false
+    @State private var car: CarSheet?
 
     var body: some View {
         Group {
@@ -276,6 +292,15 @@ struct RootView: View {
                     .overlay(alignment: .bottom) { LivePill() }
                     .sheet(isPresented: $showingNative) { NativeScreens() }
                     .fullScreenCover(isPresented: $model.showingLive) { LiveWorkoutView() }
+                    .background {
+                        // 0.13.0: on its own view, so it never fights the sheet above.
+                        Color.clear.sheet(item: $car) { which in
+                            switch which {
+                            case .trip: CarTripView()
+                            case .receipt: CarReceiptView(openCamera: true)
+                            }
+                        }
+                    }
             } else {
                 NavigationStack { PairView() }
             }
@@ -289,11 +314,22 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: QuickAction.notification)) { note in
             if note.object as? String == QuickAction.native, model.paired { showingNative = true }
+            if let which = QuickAction.car(note.object as? String), model.paired { open(which) }
         }
         .onAppear {
             if QuickAction.pending == QuickAction.native, model.paired { showingNative = true }
+            if let which = QuickAction.car(QuickAction.pending), model.paired { open(which) }
             QuickAction.pending = nil
         }
+    }
+}
+
+extension RootView {
+    /// 0.13.0: a car screen, over whatever else is showing.
+    func open(_ which: CarSheet) {
+        showingNative = false
+        model.showingLive = false
+        car = which
     }
 }
 
