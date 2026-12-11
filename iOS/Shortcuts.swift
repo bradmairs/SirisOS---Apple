@@ -57,10 +57,8 @@ struct CarReceiptIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let file else {
-            QuickAction.pending = QuickAction.receipt
-            NotificationCenter.default.post(name: QuickAction.notification, object: QuickAction.receipt)
-            try await requestToContinueInForeground("Open SirisOS to photograph the receipt?")
-            return .result(dialog: "Take the photo in SirisOS.")
+            // iOS 17 has no way to ask to open the app part-way through, so say where the camera is.
+            return .result(dialog: "Give it a photo or PDF of the receipt. To photograph one, press and hold the SirisOS icon and tap Car receipt.")
         }
         let isPDF = file.type?.conforms(to: .pdf) ?? file.filename.lowercased().hasSuffix(".pdf")
         var data = file.data
