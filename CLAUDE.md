@@ -9,11 +9,11 @@ server goes there as its own PR, with its own version.
 Brad wants every improvement on both the server and the app, whichever session makes it (this one, SirisOS - Local
 or SirisOS - Cloud). At the start of each session here:
 
-1. Read SirisOS's `docs/apple-app.md`, its "For the app" list, and any open `sirisos-sync` issue in this repo (a
-   daily workflow opens one when SirisOS moves on). Compare SirisOS's `VERSION` with `SERVER_VERSION` here, and skim
-   the release notes in between.
-2. Bring what applies to the app. Tick its line in `docs/apple-app.md` in SirisOS with the app version, set
-   `SERVER_VERSION` here, and close the issue.
+1. Run `scripts/server-check.sh`: it compares SirisOS's `VERSION` with `SERVER_VERSION` here and lists what's waiting
+   on SirisOS's "For the app" list (`docs/apple-app.md`). Skim the release notes in between. (A daily GitHub Action
+   did this until 0.13, opening a `sirisos-sync` issue; close any still open.)
+2. Bring what applies to the app. Tick its line in `docs/apple-app.md` in SirisOS with the app version, and set
+   `SERVER_VERSION` here.
 3. If the app needs something new on the server, build it in SirisOS first, as its own PR, version and contract test
    (`apps/backend/tests/test_apple_contract.py`), merge it, then the app PR. Raise `Compatibility.minimumServer` when
    the app starts relying on it. Each side tells the other its version, so a phone or server that's behind is told to
@@ -26,15 +26,23 @@ or SirisOS - Cloud). At the start of each session here:
 - **Bump the version in every pull request:** `scripts/bump-version.sh fix|feature|section` (Section.Feature.Fix).
   It updates `VERSION`, `MARKETING_VERSION` and the build number in `project.yml`, and starts
   `docs/releases/<version>.md` for you to fill in.
-- **Merge automatically:** open the PR, wait for CI to go green, mark it ready and squash-merge it without asking. Never merge red.
-- Merging a `VERSION` change tags `v<version>` and publishes a GitHub release (`.github/workflows/release.yml`).
+- **Merge automatically:** run `scripts/check.sh`, push, open the PR, wait for Xcode Cloud's "Pull requests" check to
+  go green, mark it ready and squash-merge it without asking. **Never merge red, or unchecked.** If it fails, read the
+  check run's output with `gh api repos/bradmairs/SirisOS---Apple/commits/<sha>/check-runs`, fix it and push again
+  (ask Brad for the build log in Xcode if that isn't enough).
+- **No GitHub Actions** (Brad's decision, 2026-12-13, as in SETSTRA). Don't add workflows to `.github/`.
+- **After merging a `VERSION` change, tag and release it** with `scripts/release.sh` (`v<version>` on main, notes from
+  the release notes). Cloud sessions can't create tags or releases, so tell Brad to run it on his Mac
+  (`git pull && scripts/release.sh`).
 - Merging to main also starts Xcode Cloud, which builds the app and sends it to TestFlight (`ci_scripts/ci_post_clone.sh`
   makes the project and sets the build number).
 
 ## Building
 
-- Cloud sessions run on Linux, with no Swift or Xcode. CI (macOS) is the compiler there: push, then read the failed
-  step's log with `gh api`. On Brad's Mac: `xcodegen` then build in Xcode, or `swift test --package-path Packages/SirisKit`.
+- Cloud sessions run on Linux, with no Swift or Xcode. **Xcode Cloud is the compiler** there. Its "Pull requests"
+  workflow runs `scripts/check.sh` and SirisKit's tests (`ci_scripts/ci_post_clone.sh`), then builds the iPhone and
+  Watch apps, and reports to the PR as a check. Run `scripts/check.sh` before pushing.
+  On Brad's Mac: `xcodegen` then build in Xcode, or `swift test --package-path Packages/SirisKit`.
 - Keep logic in `Packages/SirisKit` (tested) and the app targets thin (SwiftUI, HealthKit, WatchConnectivity).
 - Swift 5 language mode, iOS 17 and watchOS 10.
 - `project.yml` is the project. Never commit an `.xcodeproj`.

@@ -9,7 +9,8 @@
 - [x] Version handshake with SirisOS, the daily SirisOS check, Xcode Cloud script (0.1.0)
 - [x] First build on the Mac and on Brad's iPhone (0.1.1)
 - [x] The whole of SirisOS in the app: the web app in a web view, signed in by the device (0.2.0, SirisOS 12.23)
-- [ ] Xcode Cloud workflow to TestFlight (needs the paid Apple Developer Program)
+- [x] Xcode Cloud workflow to TestFlight
+- [ ] Xcode Cloud "Pull requests" workflow checks every PR; no GitHub Actions (0.13.2: set up once in Xcode, see README)
 - [x] iPhone: Apple Health and Fitness read natively and synced to SirisOS in the background (0.3.0, SirisOS 12.24)
 - [x] iPhone: Siri and Shortcuts: send Health, open SirisGym (0.3.0)
 - [ ] iPhone: more Siri and Shortcuts (App Intents): add a task, log a habit, today's brief
