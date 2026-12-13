@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 /// Siri and Shortcuts (0.3.0): "Send my health to SirisOS" runs without opening the app, and "Open SirisGym" goes
 /// straight to the app's own screens.
 struct SendHealthIntent: AppIntent {
-    static let title: LocalizedStringResource = "Send Apple Health to SirisOS"
-    static let description = IntentDescription("Sends today's and yesterday's Apple Health and Fitness to your SirisOS.")
+    // 0.13.6: App Store Connect refuses "Apple" in a Siri shortcut's title or description (ITMS-90626).
+    static let title: LocalizedStringResource = "Send Health to SirisOS"
+    static let description = IntentDescription("Sends today's and yesterday's health and fitness to your SirisOS.")
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
