@@ -79,16 +79,30 @@ the app just as `make update` updates the server.
 Xcode Cloud runs `ci_scripts/ci_post_clone.sh`, which makes the project from `project.yml` and uses Xcode Cloud's build
 number. The developer program includes 25 hours of Xcode Cloud a month, which is plenty for this.
 
+### Checking pull requests in Xcode Cloud (0.13.2, as in SETSTRA)
+
+This repo uses no GitHub Actions. Pull requests are checked by a second Xcode Cloud workflow, set up once:
+
+1. **In Xcode:** Integrate → Manage Workflows → +, named **Pull requests**.
+2. **Start condition:** Pull Request Changes, from any branch, into `main`. Remove any other start condition.
+3. **Actions:** Build the `SirisOS` scheme for iOS (this builds the Watch app inside it). Add **Test** only if you want
+   the simulator tests too (SirisKit's run anyway).
+4. **No post-actions** (nothing goes to TestFlight from a pull request).
+
+`ci_post_clone.sh` sees the pull request (`CI_PULL_REQUEST_NUMBER`) and runs `scripts/check.sh` and SirisKit's tests
+before the build. A failure fails the build, and the pull request's check on GitHub goes red. Releases are tagged from
+the Mac with `scripts/release.sh` after a version is merged.
+
 ## Staying in step with SirisOS
 
 - **Versions:** the app tells the server its version, and the server answers with its own (SirisOS 12.22). If either is behind, the app says which to update; SirisOS → Security shows each device's app version.
 - **The contract:** SirisOS's `test_apple_contract.py` stops any session from breaking the routes the app uses.
-- **New server features:** they go on SirisOS's "For the app" list (`docs/apple-app.md`). A daily workflow here opens an issue when SirisOS moves on (`SERVER_VERSION` is what the app last caught up with).
+- **New server features:** they go on SirisOS's "For the app" list (`docs/apple-app.md`). `scripts/server-check.sh` says whether SirisOS has moved on since `SERVER_VERSION` (what the app last caught up with), and what's waiting on that list.
 
-**Tests:** `swift test --package-path Packages/SirisKit`. CI (GitHub Actions, macOS) runs these
-tests and builds both apps for the simulator on every pull request.
+**Tests:** `swift test --package-path Packages/SirisKit`, and `scripts/check.sh` for the quick checks. Xcode Cloud's
+"Pull requests" workflow runs both and builds the iPhone and Watch apps on every pull request.
 
 ## Working on it
 
-See [CLAUDE.md](CLAUDE.md) for the rules (version with every PR, merge when CI is green) and
+See [CLAUDE.md](CLAUDE.md) for the rules (version with every PR, merge when Xcode Cloud's check is green) and
 [docs/roadmap.md](docs/roadmap.md) for what's next.
