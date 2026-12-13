@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.13.4"
-    CURRENT_PROJECT_VERSION: "27"
+    MARKETING_VERSION: "0.13.5"
+    CURRENT_PROJECT_VERSION: "28"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -38,7 +38,9 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UIBackgroundModes: [fetch, workout-processing]
+        # 0.13.5: not workout-processing, which App Store Connect refuses for iOS (ITMS-90112). HealthKit starts and
+        # keeps the app running for a workout mirrored from the Watch on its own.
+        UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.bradmairs.sirisos.refresh]
         NSFaceIDUsageDescription: SirisOS can lock itself with Face ID, because your finances, health and home are in it.
     settings:
