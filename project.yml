@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.13.2"
-    CURRENT_PROJECT_VERSION: "25"
+    MARKETING_VERSION: "0.13.3"
+    CURRENT_PROJECT_VERSION: "26"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -54,6 +54,8 @@ targets:
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "SirisOS adds the photos you take on a walk or hike to it in SirisTrails, on your own SirisOS server. It never changes your library."
         INFOPLIST_KEY_NSCameraUsageDescription: "SirisOS photographs a fuel docket or receipt for your car logbook, and SirisAI reads it on your own SirisOS server."
+        # 0.13.3: only Apple's own HTTPS, so TestFlight needn't stop each build at "Missing Compliance".
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         TARGETED_DEVICE_FAMILY: "1"
     entitlements:
       path: iOS/SirisOS.entitlements
