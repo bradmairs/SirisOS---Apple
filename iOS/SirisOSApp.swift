@@ -40,11 +40,14 @@ enum QuickAction {
     static let native = "com.bradmairs.sirisos.native"
     static let trip = "com.bradmairs.sirisos.trip"  // 0.13.0: the car logbook
     static let receipt = "com.bradmairs.sirisos.receipt"
+    static let work = "com.bradmairs.sirisos.work"  // 0.14.0: Work's Now tracker
     static let notification = Notification.Name("SirisOSQuickAction")
     @MainActor static var pending: String?
 
     @MainActor static func install() {
         UIApplication.shared.shortcutItems = [
+            UIApplicationShortcutItem(type: work, localizedTitle: "Switch task", localizedSubtitle: "Work's timer",
+                                      icon: UIApplicationShortcutIcon(systemImageName: "timer"), userInfo: nil),
             UIApplicationShortcutItem(type: trip, localizedTitle: "Log a work trip", localizedSubtitle: "Odometer, start and end",
                                       icon: UIApplicationShortcutIcon(systemImageName: "car"), userInfo: nil),
             UIApplicationShortcutItem(type: receipt, localizedTitle: "Car receipt", localizedSubtitle: "SirisAI reads it",
@@ -75,6 +78,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             HealthSync.shared.startObserving()
             Notifier.shared.start()  // 0.4.0: notifications and background refresh
             GymLiveActivity.shared.install()  // 0.11.0: the Lock Screen's buttons
+            WorkLiveActivity.shared.install()  // 0.14.0: Work's timer
         }
         return true
     }
@@ -176,6 +180,7 @@ final class AppModel: ObservableObject {
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)
+        await WorkLiveActivity.shared.refresh()  // 0.14.0
     }
 
     /// 0.8.0: the Watch started a workout and mirrored it here (iOS may have just started the app for it): link up and
@@ -211,6 +216,7 @@ final class AppModel: ObservableObject {
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)  // 0.10.0
+        await WorkLiveActivity.shared.refresh()  // 0.14.0: what's running on Work's timer
     }
 
     /// Today's SirisGym plan to the Watch, without opening the SirisGym screen (0.2.0).
@@ -365,7 +371,12 @@ extension RootView {
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
             guard model.paired, !(lock.enabled && lock.locked) else { return }
-            if type == QuickAction.native {
+            if type == QuickAction.work {
+                car = nil
+                showingNative = false
+                model.showingLive = false
+                model.web.open(path: "/work")
+            } else if type == QuickAction.native {
                 car = nil
                 model.showingLive = false
                 showingNative = true

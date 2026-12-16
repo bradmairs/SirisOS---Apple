@@ -72,6 +72,59 @@ struct CarReceiptIntent: AppIntent {
     }
 }
 
+/// 0.14.0: Work's Now tracker (SirisOS 12.37) from Siri, without opening the app. "Switch task" asks what to: a
+/// codeword ("pump"), a job code or what it is. What was running is written down at that minute.
+struct SwitchWorkTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Switch work task"
+    static let description = IntentDescription("Starts timing a work task in SirisOS, or switches to it from the one running.")
+
+    @Parameter(title: "Task", requestValueDialog: "What are you switching to?")
+    var task: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let state = try await AppModel.shared.api.startTask(task)
+        WorkLiveActivity.shared.show(state)
+        return .result(dialog: IntentDialog(stringLiteral: state.summary))
+    }
+}
+
+struct PauseWorkTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Pause the work timer"
+    static let description = IntentDescription("Pauses the work task that's running in SirisOS, for lunch say. Resume starts it again.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let state = try await AppModel.shared.api.pauseTask()
+        WorkLiveActivity.shared.show(state)
+        return .result(dialog: IntentDialog(stringLiteral: state.summary))
+    }
+}
+
+struct ResumeWorkTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Resume the work timer"
+    static let description = IntentDescription("Starts the paused work task again in SirisOS.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let state = try await AppModel.shared.api.resumeTask()
+        WorkLiveActivity.shared.show(state)
+        return .result(dialog: IntentDialog(stringLiteral: state.summary))
+    }
+}
+
+struct StopWorkTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Stop the work timer"
+    static let description = IntentDescription("Stops the work task that's running in SirisOS and writes it to the timesheet notes.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let state = try await AppModel.shared.api.stopTask()
+        WorkLiveActivity.shared.show(state)
+        return .result(dialog: IntentDialog(stringLiteral: state.summary))
+    }
+}
+
 struct SirisOSShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SendHealthIntent(), phrases: ["Send my health to \(.applicationName)", "Sync \(.applicationName) health"],
@@ -82,5 +135,13 @@ struct SirisOSShortcuts: AppShortcutsProvider {
                     shortTitle: "Work Trip", systemImageName: "car")
         AppShortcut(intent: CarReceiptIntent(), phrases: ["Add a car receipt to \(.applicationName)", "Scan a fuel docket in \(.applicationName)"],
                     shortTitle: "Car Receipt", systemImageName: "doc.text.viewfinder")
+        AppShortcut(intent: SwitchWorkTaskIntent(), phrases: ["Switch task in \(.applicationName)", "Start a work task in \(.applicationName)", "Switch work in \(.applicationName)"],
+                    shortTitle: "Switch Task", systemImageName: "timer")
+        AppShortcut(intent: PauseWorkTaskIntent(), phrases: ["Pause work in \(.applicationName)", "Pause the work timer in \(.applicationName)"],
+                    shortTitle: "Pause Work", systemImageName: "cup.and.saucer")
+        AppShortcut(intent: ResumeWorkTaskIntent(), phrases: ["Resume work in \(.applicationName)", "Resume the work timer in \(.applicationName)"],
+                    shortTitle: "Resume Work", systemImageName: "play")
+        AppShortcut(intent: StopWorkTaskIntent(), phrases: ["Stop work in \(.applicationName)", "Stop the work timer in \(.applicationName)"],
+                    shortTitle: "Stop Work", systemImageName: "stop")
     }
 }

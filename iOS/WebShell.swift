@@ -210,6 +210,11 @@ extension WebShell: WKScriptMessageHandlerWithReply {
             replyHandler(nil, nil)
             return
         }
+        if type == "work" {  // 0.14.0: Work's timer changed on the page: the Lock Screen follows
+            Task { await WorkLiveActivity.shared.refresh() }
+            replyHandler(nil, nil)
+            return
+        }
         if type == "faceid" {  // 0.7.0: Clarity and the journal, unlocked with the app's own Face ID (SirisOS 12.29)
             Task { replyHandler(await faceIDUnlock(), nil) }
             return
