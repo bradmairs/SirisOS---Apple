@@ -32,6 +32,8 @@
 - [x] Instant notifications through Apple's push service, with their buttons (0.12.0, SirisOS 12.32 and an APNs key)
 - [x] The car logbook from the Home Screen and Siri: log a work trip, and a receipt read by SirisAI (0.13.0, SirisOS 12.33 to 12.35)
 - [x] Quicker to open, and quick actions that work when they start the app (0.13.1)
+- [x] Work's Now tracker on the Lock Screen and in the Dynamic Island, with Siri ("Switch task") and a quick action (0.14.0, SirisOS 12.38)
+- [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget)
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief

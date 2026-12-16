@@ -8,6 +8,84 @@ import SirisKit
 struct SirisWidgets: WidgetBundle {
     var body: some Widget {
         SirisGymLiveActivity()
+        WorkTrackerLiveActivity()  // 0.14.0
+    }
+}
+
+/// 0.14.0: Work's Now tracker: what's running, counting up, with Pause and Stop.
+struct WorkTrackerLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: WorkTrackerAttributes.self) { context in
+            WorkLockScreen(state: context.state)
+                .padding(14)
+                .activityBackgroundTint(Color.black.opacity(0.75))
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            let state = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label("Work", systemImage: "timer").font(.caption).foregroundStyle(.cyan)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(state.started, style: .timer).monospacedDigit().font(.headline).multilineTextAlignment(.trailing).frame(width: 72)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(spacing: 1) {
+                        Text(state.what).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                        if !state.detail.isEmpty { Text(state.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    WorkButtons()
+                }
+            } compactLeading: {
+                Image(systemName: "timer").foregroundStyle(.cyan)
+            } compactTrailing: {
+                Text(state.started, style: .timer).monospacedDigit().multilineTextAlignment(.trailing).frame(width: 52).foregroundStyle(.cyan)
+            } minimal: {
+                Image(systemName: "timer").foregroundStyle(.cyan)
+            }
+        }
+    }
+}
+
+struct WorkLockScreen: View {
+    let state: TrackerActivityState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Work", systemImage: "timer").font(.caption).foregroundStyle(.cyan)
+                Spacer()
+                if let ends = state.focusEnds, ends > Date() {
+                    Label { Text(timerInterval: Date()...ends, countsDown: true).monospacedDigit() } icon: { Image(systemName: "scope") }
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.what).font(.headline).foregroundStyle(.white).lineLimit(1)
+                    if !state.detail.isEmpty { Text(state.detail).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
+                }
+                Spacer()
+                Text(state.started, style: .timer).font(.title2.monospacedDigit().weight(.semibold)).foregroundStyle(.white)
+                    .multilineTextAlignment(.trailing).frame(width: 96)
+            }
+            WorkButtons()
+        }
+    }
+}
+
+struct WorkButtons: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(intent: PauseWorkTimerIntent()) { Label("Pause", systemImage: "cup.and.saucer.fill").frame(maxWidth: .infinity) }
+                .tint(.cyan)
+            Button(intent: StopWorkTimerIntent()) { Label("Stop", systemImage: "stop.fill").frame(maxWidth: .infinity) }
+                .tint(.gray)
+        }
+        .buttonStyle(.bordered)
+        .font(.caption.weight(.semibold))
     }
 }
 
