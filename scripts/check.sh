@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The quick checks every pull request must pass, on Linux or a Mac: the version and its release notes, no committed
 # .xcodeproj, no iCloud "Name 2.ext" copies, and SERVER_VERSION readable. Run before every push. Xcode Cloud runs it on
-# pull requests (ci_scripts/ci_post_clone.sh). Fine to run by hand.
+# every build, pull request or merge (ci_scripts/ci_post_clone.sh). Fine to run by hand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
