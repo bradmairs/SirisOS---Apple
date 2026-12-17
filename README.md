@@ -89,8 +89,8 @@ This repo uses no GitHub Actions. Pull requests are checked by a second Xcode Cl
    the simulator tests too (SirisKit's run anyway).
 4. **No post-actions** (nothing goes to TestFlight from a pull request).
 
-`ci_post_clone.sh` sees the pull request (`CI_PULL_REQUEST_NUMBER`) and runs `scripts/check.sh` and SirisKit's tests
-before the build. A failure fails the build, and the pull request's check on GitHub goes red. Releases are tagged from
+`ci_post_clone.sh` runs `scripts/check.sh` and SirisKit's tests before every Xcode Cloud build (0.14.1: pull requests
+and merges alike, so the TestFlight build is checked too, whatever starts the workflow). A failure fails the build, and the pull request's check on GitHub goes red. Releases are tagged from
 the Mac with `scripts/release.sh` after a version is merged.
 
 ## Staying in step with SirisOS
@@ -100,7 +100,7 @@ the Mac with `scripts/release.sh` after a version is merged.
 - **New server features:** they go on SirisOS's "For the app" list (`docs/apple-app.md`). `scripts/server-check.sh` says whether SirisOS has moved on since `SERVER_VERSION` (what the app last caught up with), and what's waiting on that list.
 
 **Tests:** `swift test --package-path Packages/SirisKit`, and `scripts/check.sh` for the quick checks. Xcode Cloud's
-"Pull requests" workflow runs both and builds the iPhone and Watch apps on every pull request.
+workflows run both before every build, and build the iPhone and Watch apps.
 
 ## Working on it
 
