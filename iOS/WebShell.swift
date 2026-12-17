@@ -306,6 +306,17 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
         present(alert) { completionHandler(nil) }
     }
 
+    /// 0.14.2: tap to talk. SirisOS's own pages may use the microphone without the web view asking again each time (iOS
+    /// has already asked once, for the app); the camera and other sites still ask.
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) {
+        var parts = URLComponents()
+        parts.scheme = origin.protocol
+        parts.host = origin.host
+        if origin.port > 0 { parts.port = origin.port }
+        decisionHandler(type == .microphone && isSirisOS(parts.url) ? .grant : .prompt)
+    }
+
     /// Over whatever's on top (the live workout screen, a sheet). `otherwise` answers if there's nowhere to show it.
     private func present(_ alert: UIAlertController, otherwise: () -> Void) {
         var top = webView.window?.rootViewController
