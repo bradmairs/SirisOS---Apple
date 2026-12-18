@@ -177,6 +177,7 @@ final class AppModel: ObservableObject {
         await syncWatch()
         if paired { gymSync.start() }
         launching = false
+        await HealthSync.shared.askForNewTypes()  // 0.15.0
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)

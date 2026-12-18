@@ -7,7 +7,9 @@ import SirisKit
 ///
 /// - What it reads: activity and the rings (steps, move, exercise, stand), heart rate, resting heart rate, HRV,
 ///   breathing, blood oxygen, wrist temperature, sleep stages, mindful minutes, body measurements, water, caffeine,
-///   food energy and protein, and workouts with their heart rate. It only reads; it never writes to Health.
+///   food energy and protein, and workouts with their heart rate. From 0.15.0 also alcoholic drinks, and on iOS 18
+///   breathing disturbances in sleep and State of Mind, for "what's costing your sleep" (SirisAI 4.49).
+///   It only reads; it never writes to Health.
 /// - When: on opening the app, and in the background when Health has something new (no more than every 15 minutes).
 /// - What it sends: whole days an hour at a time (`HealthSyncWindow`), so a day sent again replaces itself.
 @MainActor
@@ -44,7 +46,16 @@ final class HealthSync: ObservableObject {
         let how: How
     }
 
-    static let quantities: [Quantity] = [
+    /// Everything read by the hour: `base`, plus what only iOS 18 has.
+    static var quantities: [Quantity] {
+        var all = base
+        if #available(iOS 18.0, *) {
+            all.append(.init(id: .appleSleepingBreathingDisturbances, name: "sleeping_breathing_disturbances", unit: .count(), units: "count", how: .mean))
+        }
+        return all
+    }
+
+    private static let base: [Quantity] = [
         // Activity, and the Fitness rings: Move (active energy), Exercise, and Stand (below)
         .init(id: .stepCount, name: "step_count", unit: .count(), units: "count", how: .sum),
         .init(id: .activeEnergyBurned, name: "active_energy", unit: .kilocalorie(), units: "kcal", how: .sum),
@@ -72,6 +83,7 @@ final class HealthSync: ObservableObject {
         .init(id: .dietaryCaffeine, name: "dietary_caffeine", unit: .gramUnit(with: .milli), units: "mg", how: .sum),
         .init(id: .dietaryEnergyConsumed, name: "dietary_energy", unit: .kilocalorie(), units: "kcal", how: .sum),
         .init(id: .dietaryProtein, name: "protein", unit: .gram(), units: "g", how: .sum),
+        .init(id: .numberOfAlcoholicBeverages, name: "number_of_alcoholic_beverages", unit: .count(), units: "count", how: .sum),
     ]
 
     private static var readTypes: Set<HKObjectType> {
@@ -81,6 +93,7 @@ final class HealthSync: ObservableObject {
         types.insert(HKCategoryType(.mindfulSession))
         types.insert(HKObjectType.workoutType())
         types.insert(HKObjectType.activitySummaryType())
+        if #available(iOS 18.0, *) { types.insert(HKObjectType.stateOfMindType()) }
         return types
     }
 
@@ -105,6 +118,15 @@ final class HealthSync: ObservableObject {
         } catch {
             lastResult = "Couldn't ask for Health: \(error.localizedDescription)"
         }
+    }
+
+    /// 0.15.0: once connected, ask again only for types added since (alcoholic drinks, breathing disturbances, State
+    /// of Mind). iOS shows its sheet just for those, once; when nothing is new it doesn't ask. In the foreground only.
+    func askForNewTypes() async {
+        guard connected, Self.available else { return }
+        guard let status = try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes),
+              status == .shouldRequest else { return }
+        try? await store.requestAuthorization(toShare: [], read: Self.readTypes)
     }
 
     func disconnect() {
@@ -187,6 +209,7 @@ final class HealthSync: ObservableObject {
             .filter { $0.date >= firstDay }
         export.metrics.append(.init(name: "hrv_overnight", units: "ms", readings: nights))
         export.workouts = try await workouts(in: window)
+        if #available(iOS 18.0, *) { export.moods = (try? await moods(in: window)) ?? [] }
         return export
     }
 
@@ -236,6 +259,14 @@ final class HealthSync: ObservableObject {
         let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(id), predicate: predicate)],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
         return try await query.result(for: store)
+    }
+
+    /// State of Mind (0.15.0): each entry logged in the Health app or on the Watch, with its valence.
+    @available(iOS 18.0, *)
+    private func moods(in window: DateInterval) async throws -> [HealthExport.Mood] {
+        let predicate = HKQuery.predicateForSamples(withStart: window.start, end: window.end)
+        let query = HKSampleQueryDescriptor(predicates: [.stateOfMind(predicate)], sortDescriptors: [SortDescriptor(\.startDate)])
+        return try await query.result(for: store).map { HealthExport.Mood(start: $0.startDate, valence: $0.valence) }
     }
 
     /// The Stand ring: 1 for each hour stood, dated on that hour.

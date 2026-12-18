@@ -47,6 +47,18 @@ final class HealthExportTests: XCTestCase {
         XCTAssertEqual(export.count, 5)
     }
 
+    func testStateOfMindGoesAsHealthAutoExportsStateOfMind() throws {
+        let export = HealthExport(moods: [.init(start: at(6, 20, 15), valence: -0.4321), .init(start: at(6, 21), valence: 1.5)])
+        XCTAssertFalse(export.isEmpty)
+        XCTAssertEqual(export.count, 2)
+        let data = (try JSONSerialization.jsonObject(with: export.json(timeZone: sydney)) as! [String: Any])["data"] as! [String: Any]
+        let moods = data["stateOfMind"] as! [[String: Any]]
+        XCTAssertEqual(moods[0]["start"] as? String, "2026-12-06 20:15:00 +1100")
+        XCTAssertEqual(moods[0]["valence"] as? Double, -0.432)
+        XCTAssertEqual(moods[1]["valence"] as? Double, 1)  // kept within -1 to 1
+        XCTAssertNil((try JSONSerialization.jsonObject(with: HealthExport().json()) as! [String: Any])["data"].flatMap { ($0 as? [String: Any])?["stateOfMind"] })
+    }
+
     func testEmpty() {
         XCTAssertTrue(HealthExport(metrics: [.init(name: "step_count", units: "count", readings: [])]).isEmpty)
     }
