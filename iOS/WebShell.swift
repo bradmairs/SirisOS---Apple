@@ -46,13 +46,13 @@ final class WebShell: NSObject, ObservableObject {
         #if DEBUG
         webView.isInspectable = true  // Safari → Develop → this iPhone
         #endif
-        let refresh = UIRefreshControl()
-        refresh.addTarget(self, action: #selector(pulled(_:)), for: .valueChanged)
-        webView.scrollView.refreshControl = refresh
         // 0.7.0: pulling up past the bottom dragged the whole page off the screen and left it blank (SirisOS scrolls
-        // inside its own page, so the web view's own scroller has nothing below). Pull-to-refresh at the top stays.
+        // inside its own page, so the web view's own scroller has nothing below).
+        // 0.14.3: no bounce at the top either, and no native pull-to-refresh: it dragged SirisOS's top bar and section
+        // tabs down with the page and reloaded the whole app. SirisOS 12.43.1 does the pull itself: only the page
+        // moves, and letting go refreshes that page.
         webView.scrollView.alwaysBounceHorizontal = false
-        webView.scrollView.bounces = true
+        webView.scrollView.bounces = false
         overscroll = webView.scrollView.observe(\.contentOffset, options: [.new]) { scroll, _ in
             MainActor.assumeIsolated { WebShell.clampBottom(scroll) }
         }
@@ -60,7 +60,7 @@ final class WebShell: NSObject, ObservableObject {
 
     private var overscroll: NSKeyValueObservation?
 
-    /// Keep the page from being pulled up past its end; pulling down at the top (to refresh) still works.
+    /// Keep the page from being pulled up past its end.
     static func clampBottom(_ scroll: UIScrollView) {
         let bottom = max(0, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom)
         if scroll.contentOffset.y > bottom + 0.5 { scroll.contentOffset.y = bottom }
@@ -170,11 +170,6 @@ final class WebShell: NSObject, ObservableObject {
         controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let until = session.until { PageSession(server: server, until: until).save() }  // 0.13.1
         return source
-    }
-
-    @objc private func pulled(_ control: UIRefreshControl) {
-        webView.reload()
-        control.endRefreshing()
     }
 
     static func origin(of url: URL) -> String {
