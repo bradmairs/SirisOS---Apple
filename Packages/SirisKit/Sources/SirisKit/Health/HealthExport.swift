@@ -93,20 +93,33 @@ public struct HealthExport: Equatable, Sendable {
         }
     }
 
+    /// 0.15.0: a State of Mind entry (iOS 18): its valence, -1 (very unpleasant) to 1 (very pleasant). SirisAI reads
+    /// these as Health Auto Export's `stateOfMind`, for the day's mood and "what's costing your sleep" (SirisAI 4.49).
+    public struct Mood: Equatable, Sendable {
+        public let start: Date
+        public let valence: Double
+        public init(start: Date, valence: Double) {
+            self.start = start
+            self.valence = valence
+        }
+    }
+
     public var metrics: [Metric]
     public var sleep: [SleepSegment]
     public var workouts: [Workout]
+    public var moods: [Mood]
 
-    public init(metrics: [Metric] = [], sleep: [SleepSegment] = [], workouts: [Workout] = []) {
+    public init(metrics: [Metric] = [], sleep: [SleepSegment] = [], workouts: [Workout] = [], moods: [Mood] = []) {
         self.metrics = metrics
         self.sleep = sleep
         self.workouts = workouts
+        self.moods = moods
     }
 
-    public var isEmpty: Bool { metrics.allSatisfy(\.readings.isEmpty) && sleep.isEmpty && workouts.isEmpty }
+    public var isEmpty: Bool { metrics.allSatisfy(\.readings.isEmpty) && sleep.isEmpty && workouts.isEmpty && moods.isEmpty }
 
-    /// How many readings, sleep segments and workouts, for the "what was sent" line.
-    public var count: Int { metrics.reduce(0) { $0 + $1.readings.count } + sleep.count + workouts.count }
+    /// How many readings, sleep segments, workouts and moods, for the "what was sent" line.
+    public var count: Int { metrics.reduce(0) { $0 + $1.readings.count } + sleep.count + workouts.count + moods.count }
 
     /// The JSON body, with dates as Health Auto Export writes them ("2026-12-06 09:00:00 +1100") in `timeZone`.
     public func json(timeZone: TimeZone = .current) throws -> Data {
@@ -147,7 +160,11 @@ public struct HealthExport: Equatable, Sendable {
             }
             return row
         }
-        let body: [String: Any] = ["data": ["metrics": metricsOut, "workouts": workoutsOut]]
+        var data: [String: Any] = ["metrics": metricsOut, "workouts": workoutsOut]
+        if !moods.isEmpty {
+            data["stateOfMind"] = moods.map { ["start": d($0.start), "valence": round1(Swift.max(-1, Swift.min(1, $0.valence)))] }
+        }
+        let body: [String: Any] = ["data": data]
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }
 }
