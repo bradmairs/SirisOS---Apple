@@ -7,6 +7,19 @@ import SirisKit
 // They refresh about every half hour, and whenever the app goes to the background. A tap opens that page in the app.
 
 struct GlanceEntry: TimelineEntry {
+    /// A made-up week for the widget gallery.
+    static func sampleDays() -> [Glance.Day] {
+        let sleep: [Double] = [6.9, 8.1, 7.2, 6.4, 7.6, 7.4, 0]
+        let steps: [Double] = [8200, 11900, 6400, 9100, 10400, 7300, 4200]
+        var out: [Glance.Day] = []
+        for i in 0..<7 {
+            let date = ISO8601DateFormatter.day(Date().addingTimeInterval(Double(i - 6) * 86400))
+            out.append(Glance.Day(date: date, steps: steps[i], sleepHours: sleep[i] > 0 ? sleep[i] : nil,
+                                  exerciseMinutes: i == 6 ? 18 : 35, mindfulMinutes: i == 6 ? 6 : 10))
+        }
+        return out
+    }
+
     let date: Date
     let glance: Glance?
     /// Why there's nothing to show ("Open SirisOS and pair it").
@@ -25,7 +38,27 @@ struct GlanceEntry: TimelineEntry {
             .init(id: "m", title: "Meditate 5 days a week", value: 4.6, target: 5, unit: "days a week", percent: 92, state: "behind", per: "week", todayLogged: 0),
             .init(id: "b", title: "Read 12 books", value: 9, target: 12, unit: "books", percent: 75, state: "on_track"),
             .init(id: "r", title: "Run 1,000 km", value: 640, target: 1000, unit: "km", percent: 64, state: "on_track"),
-        ]), problem: nil, stale: false)
+        ],
+        days: GlanceEntry.sampleDays(),
+        agenda: [
+            .init(title: "Design review", start: ISO8601DateFormatter().string(from: Date().addingTimeInterval(5400)), location: "Room 2"),
+            .init(title: "Site visit", start: ISO8601DateFormatter().string(from: Date().addingTimeInterval(12600))),
+            .init(title: "SirisGym: Push", start: ISO8601DateFormatter().string(from: Date().addingTimeInterval(25200))),
+        ],
+        habitList: [.init(name: "Meditate", done: true, streak: 12), .init(name: "Stretch", done: true, streak: 4),
+                    .init(name: "Read", done: false), .init(name: "No phone in bed", done: false, streak: 2)],
+        gymWeek: .init(days: [true, false, true, false, false, false, false], today: 3, perWeek: 4),
+        sleepGoal: 8), problem: nil, stale: false)
+}
+
+extension ISO8601DateFormatter {
+    /// "2026-12-19", for the sample's week.
+    static func day(_ date: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withFullDate]
+        f.timeZone = .current
+        return f.string(from: date)
+    }
 }
 
 enum GlanceLoader {

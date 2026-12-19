@@ -11,6 +11,11 @@ struct SirisWidgets: WidgetBundle {
         WorkTrackerLiveActivity()  // 0.14.0
         TodayWidget()  // 0.18.0: Home Screen and Lock Screen widgets
         GoalsWidget()
+        AgendaWidget()  // 0.19.0
+        SleepWidget()
+        ActivityWidget()
+        HabitsWidget()
+        GymWidget()
     }
 }
 
