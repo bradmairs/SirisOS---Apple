@@ -9,6 +9,8 @@ struct SirisWidgets: WidgetBundle {
     var body: some Widget {
         SirisGymLiveActivity()
         WorkTrackerLiveActivity()  // 0.14.0
+        TodayWidget()  // 0.18.0: Home Screen and Lock Screen widgets
+        GoalsWidget()
     }
 }
 

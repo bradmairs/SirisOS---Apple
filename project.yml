@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.17.1"
-    CURRENT_PROJECT_VERSION: "37"
+    MARKETING_VERSION: "0.18.0"
+    CURRENT_PROJECT_VERSION: "38"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -43,6 +43,12 @@ targets:
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.bradmairs.sirisos.refresh]
         NSFaceIDUsageDescription: SirisOS can lock itself with Face ID, because your finances, health and home are in it.
+        # 0.18.0: a widget's tap opens a page in the app (sirisos://open?path=/tasks).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.bradmairs.sirisos
+            CFBundleURLSchemes: [sirisos]
+        # 0.18.0: the Keychain group the app shares with its widgets, so they sign in as this iPhone.
+        SirisKeychainGroup: "$(AppIdentifierPrefix)com.bradmairs.sirisos.shared"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos
@@ -70,8 +76,11 @@ targets:
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
         aps-environment: development  # 0.12.0: push. Xcode makes it production for TestFlight and the App Store.
+        # 0.18.0: shared with the widgets. Any group under the team's prefix is in every profile: nothing to register.
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.bradmairs.sirisos.shared"]
   SirisWidgets:
     # 0.11.0: the SirisGym Live Activity (Lock Screen and Dynamic Island). Its buttons run in the app.
+    # 0.18.0: and the Home Screen and Lock Screen widgets (Today, Goals).
     type: app-extension
     platform: iOS
     sources: [Widgets, Shared]
@@ -87,6 +96,12 @@ targets:
         CFBundleDisplayName: SirisOS
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        SirisKeychainGroup: "$(AppIdentifierPrefix)com.bradmairs.sirisos.shared"
+    entitlements:
+      # 0.18.0: the device key the app shares, so the Home Screen widgets can sign in.
+      path: Widgets/SirisWidgets.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.bradmairs.sirisos.shared"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos.widgets
