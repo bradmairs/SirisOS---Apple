@@ -119,16 +119,25 @@ struct TodayView: View {
     }
 }
 
+
+// 0.18.1: in SirisOS's own look, from the web app's glass.css: black under pools of deep blue light, glass panels with
+// a cyan rim, cyan for what's next, mint for done and on track, amber for behind, and rings and bars that glow.
+
 struct TodaySmall: View {
     let glance: Glance
     let stale: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Heading(text: "Today", symbol: "sun.max", stale: stale)
-            NextEvent(glance: glance, lines: 3)
-            Spacer(minLength: 0)
-            Footer(parts: [glance.tasksLine, glance.habitsLine])
+        VStack(alignment: .leading, spacing: 0) {
+            Eyebrow(text: "Next up", stale: stale)
+            Spacer(minLength: 4)
+            EventHero(glance: glance, timeSize: 30, titleLines: 2)
+            Spacer(minLength: 6)
+            HStack(spacing: 6) {
+                HabitDots(habits: glance.habits, size: 7)
+                Spacer(minLength: 0)
+                if let tasks = glance.tasks { Chip(symbol: "checklist", text: "\(tasks.count)") }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -139,18 +148,28 @@ struct TodayMedium: View {
     let stale: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Heading(text: "Today", symbol: "sun.max", stale: stale)
-                Link(destination: AppLink.url("/week")) { NextEvent(glance: glance, lines: 2) }
-                Spacer(minLength: 0)
-                Link(destination: AppLink.url("/tasks")) { NextTask(glance: glance) }
+        HStack(spacing: 12) {
+            Link(destination: AppLink.url("/week")) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Eyebrow(text: "Next up", stale: stale)
+                    Spacer(minLength: 4)
+                    EventHero(glance: glance, timeSize: 28, titleLines: 1)
+                    Spacer(minLength: 6)
+                    NextTask(glance: glance)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Facts(glance: glance)
-                .frame(width: 118, alignment: .leading)
+            VStack(spacing: 8) {
+                Link(destination: AppLink.url("/health")) { ReadinessRing(readiness: glance.readiness) }
+                Link(destination: AppLink.url("/")) { HabitDots(habits: glance.habits, size: 7) }
+                if let gym = glance.gymLine {
+                    Link(destination: AppLink.url("/gym")) { Chip(symbol: "dumbbell.fill", text: gym.replacingOccurrences(of: "Gym: ", with: "")) }
+                }
+            }
+            .frame(width: 104)
+            .padding(.vertical, 8)
+            .glassPanel()
         }
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -159,23 +178,117 @@ struct TodayLarge: View {
     let stale: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             TodayMedium(glance: glance, stale: stale)
-                .frame(height: 128)
-            Rectangle().fill(Siris.hairline).frame(height: 1)
+                .frame(height: 140)
             if let goals = glance.goals, !goals.isEmpty {
-                Link(destination: AppLink.url("/year")) { GoalBars(goals: Array(goals.prefix(3))) }
-            } else if let left = glance.habits?.left, !left.isEmpty {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Habits still to do").font(.caption2).foregroundStyle(Siris.ink3)
-                    ForEach(left, id: \.self) { Text($0).font(.footnote).foregroundStyle(Siris.ink2) }
+                Link(destination: AppLink.url("/year")) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Eyebrow(text: "Goals", stale: false)
+                        GoalBars(goals: Array(goals.prefix(3)))
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassPanel()
                 }
+            }
+            if let renewal = glance.renewalLine {
+                Link(destination: AppLink.url("/life")) { Chip(symbol: "calendar.badge.exclamationmark", text: renewal, tint: Siris.warning) }
             }
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .top)
     }
 }
+
+/// The next event, big: its time, how long until it, and what it is.
+struct EventHero: View {
+    let glance: Glance
+    let timeSize: CGFloat
+    let titleLines: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let start = glance.eventStart, let title = glance.event?.title {
+                Text(start, style: .time)
+                    .font(.system(size: timeSize, weight: .bold, design: .rounded))
+                    .foregroundStyle(LinearGradient(colors: [Siris.ink, Siris.accent], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .shadow(color: Siris.accent.opacity(0.45), radius: 8)
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(titleLines)
+                if start > Date() {
+                    (Text("in ") + Text(start, style: .relative))
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(Siris.accent).lineLimit(1)
+                }
+            } else {
+                Image(systemName: "sparkles").font(.system(size: timeSize * 0.7, weight: .semibold)).foregroundStyle(Siris.mint)
+                    .shadow(color: Siris.mint.opacity(0.5), radius: 8)
+                Text("Clear for the rest of today").font(.system(size: 14, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+            }
+        }
+    }
+}
+
+struct NextTask: View {
+    let glance: Glance
+
+    var body: some View {
+        if let tasks = glance.tasks {
+            HStack(spacing: 6) {
+                ZStack {
+                    Circle().fill(Siris.accent.opacity(0.16))
+                    Text("\(tasks.count)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Siris.accent)
+                }
+                .frame(width: 20, height: 20)
+                Text(tasks.next ?? "No tasks left today").font(.system(size: 12)).foregroundStyle(Siris.ink2).lineLimit(1)
+            }
+        }
+    }
+}
+
+/// Readiness as a glowing ring, cyan into mint, amber when it's low.
+struct ReadinessRing: View {
+    let readiness: Glance.Readiness?
+
+    var body: some View {
+        let score = readiness?.score
+        let low = (score ?? 100) < 50
+        ZStack {
+            GlowRing(fraction: (score ?? 0) / 100, colors: low ? [Siris.warning.opacity(0.6), Siris.warning] : [Siris.accentStrong, Siris.accent, Siris.mint],
+                     lineWidth: 6)
+            VStack(spacing: 0) {
+                Text(score.map { String(Int($0.rounded())) } ?? "–")
+                    .font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+                Text("READY").font(.system(size: 7, weight: .bold)).tracking(1).foregroundStyle(Siris.ink3)
+            }
+        }
+        .frame(width: 62, height: 62)
+    }
+}
+
+/// Today's habits as dots: mint and glowing when done.
+struct HabitDots: View {
+    let habits: Glance.Habits?
+    let size: CGFloat
+
+    var body: some View {
+        if let habits, habits.of > 0 {
+            HStack(spacing: size * 0.6) {
+                ForEach(0..<min(habits.of, 7), id: \.self) { i in
+                    Circle()
+                        .fill(i < habits.done ? Siris.mint : Siris.hairline)
+                        .overlay(Circle().stroke(i < habits.done ? Color.clear : Siris.rimHigh.opacity(0.5), lineWidth: 0.5))
+                        .shadow(color: i < habits.done ? Siris.mint.opacity(0.7) : .clear, radius: 3)
+                        .frame(width: size, height: size)
+                }
+            }
+            .accessibilityLabel("Habits \(habits.done) of \(habits.of)")
+        }
+    }
+}
+
+// MARK: - Lock Screen
 
 struct TodayLockScreen: View {
     let glance: Glance
@@ -184,7 +297,7 @@ struct TodayLockScreen: View {
         VStack(alignment: .leading, spacing: 1) {
             if let start = glance.eventStart, let title = glance.event?.title {
                 Text(start, style: .time).font(.caption2.weight(.semibold))
-                Text(title).font(.headline).lineLimit(1)
+                Text(title).font(.headline).lineLimit(1).widgetAccentable()
             } else {
                 Text("Nothing else on").font(.headline).lineLimit(1)
             }
@@ -214,6 +327,7 @@ struct HabitsGauge: View {
         }
     }
 }
+
 
 // MARK: - Goals
 
@@ -249,17 +363,18 @@ struct GoalsView: View {
                 case .accessoryRectangular:
                     VStack(alignment: .leading, spacing: 1) {
                         ForEach(goals.prefix(2)) { g in
-                            Text(g.title).font(.caption.weight(.semibold)).lineLimit(1)
+                            Text(g.title).font(.caption.weight(.semibold)).lineLimit(1).widgetAccentable()
                             Text(g.figure).font(.caption2).lineLimit(1)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                case .systemSmall: GoalRing(goal: goals[0], stale: entry.stale)
+                case .systemSmall: GoalHero(goal: goals[0], stale: entry.stale)
                 default:
-                    VStack(alignment: .leading, spacing: 6) {
-                        Heading(text: "Goals", symbol: "target", stale: entry.stale)
-                        GoalBars(goals: Array(goals.prefix(3)))
-                        Spacer(minLength: 0)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Eyebrow(text: "Goals \(Calendar.current.component(.year, from: Date()))", stale: entry.stale)
+                        HStack(alignment: .top, spacing: 8) {
+                            ForEach(goals.prefix(3)) { GoalTile(goal: $0) }
+                        }
                     }
                     .frame(maxHeight: .infinity, alignment: .top)
                 }
@@ -270,28 +385,182 @@ struct GoalsView: View {
     }
 }
 
-struct GoalRing: View {
+/// The goal that most needs a push, as a big glowing ring.
+struct GoalHero: View {
     let goal: Glance.Goal
     let stale: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Heading(text: "Goals", symbol: "target", stale: stale)
-            HStack(spacing: 10) {
-                ZStack {
-                    Circle().stroke(Siris.hairline, lineWidth: 6)
-                    Circle().trim(from: 0, to: goal.fraction)
-                        .stroke(goal.tint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Text("\(Int(goal.percent.rounded()))%").font(.caption2.weight(.semibold)).foregroundStyle(Siris.ink)
+            Eyebrow(text: goal.isBehind ? "Needs a push" : "On track", stale: stale, tint: goal.tint)
+            ZStack {
+                GlowRing(fraction: goal.fraction, colors: goal.ringColors, lineWidth: 8)
+                VStack(spacing: -1) {
+                    Text(Glance.number(goal.value ?? 0)).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+                        .minimumScaleFactor(0.6).lineLimit(1)
+                    Text("of \(Glance.number(goal.target ?? 0))").font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink3)
                 }
-                .frame(width: 48, height: 48)
-                Spacer(minLength: 0)
+                .padding(.horizontal, 10)
             }
-            Text(goal.title).font(.footnote.weight(.semibold)).foregroundStyle(Siris.ink).lineLimit(2)
-            Text(goal.figure).font(.caption2).foregroundStyle(goal.isBehind ? Siris.warning : Siris.ink2).lineLimit(1)
+            .frame(width: 76, height: 76)
+            .frame(maxWidth: .infinity)
+            Text(goal.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// One of three goals side by side: a ring with its percentage, its name and how far along it is.
+struct GoalTile: View {
+    let goal: Glance.Goal
+
+    var body: some View {
+        VStack(spacing: 5) {
+            ZStack {
+                GlowRing(fraction: goal.fraction, colors: goal.ringColors, lineWidth: 5)
+                Text("\(Int(goal.percent.rounded()))%").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+            }
+            .frame(width: 50, height: 50)
+            Text(goal.title).font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+                .multilineTextAlignment(.center)
+            Text(goal.shortFigure).font(.system(size: 9)).foregroundStyle(goal.isBehind ? Siris.warning : Siris.ink2).lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity)
+        .glassPanel()
+    }
+}
+
+struct GoalBars: View {
+    let goals: [Glance.Goal]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(goals) { g in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(g.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(g.figure).font(.system(size: 11, weight: .medium)).foregroundStyle(g.isBehind ? Siris.warning : Siris.ink2).lineLimit(1)
+                    }
+                    GlowBar(fraction: g.fraction, colors: g.ringColors)
+                }
+            }
+        }
+    }
+}
+
+extension Glance.Goal {
+    var tint: Color { isBehind ? Siris.warning : Siris.mint }
+    /// "4.6 of 5/wk", "9 of 12 books": for a narrow tile.
+    var shortFigure: String {
+        guard let target else { return Glance.number(value ?? 0) }
+        let base = "\(Glance.number(value ?? 0)) of \(Glance.number(target))"
+        switch per {
+        case "week": return base + "/wk"
+        case "month": return base + "/mo"
+        default: return unit.isEmpty ? base : "\(base) \(unit)"
+        }
+    }
+    var ringColors: [Color] { isBehind ? [Siris.warning.opacity(0.55), Siris.warning] : [Siris.accentStrong, Siris.accent, Siris.mint] }
+}
+
+// MARK: - Pieces
+
+/// SirisOS's small caps label over a section, with a cloud when it's showing the last glance it got.
+struct Eyebrow: View {
+    let text: String
+    let stale: Bool
+    var tint: Color = Siris.accent
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(tint).frame(width: 5, height: 5).shadow(color: tint, radius: 3)
+            Text(text.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundStyle(tint).lineLimit(1)
+            if stale {
+                Image(systemName: "icloud.slash").font(.system(size: 9, weight: .semibold)).foregroundStyle(Siris.ink3)
+                    .accessibilityLabel("Not up to date: SirisOS couldn't be reached")
+            }
+        }
+    }
+}
+
+/// A glass pill with a symbol: "✓ 3", "Push".
+struct Chip: View {
+    let symbol: String
+    let text: String
+    var tint: Color = Siris.accent
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(tint)
+            Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(Siris.glassFill))
+        .overlay(Capsule().stroke(LinearGradient(colors: [Siris.rimHigh, Siris.rimLow], startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+    }
+}
+
+/// A ring that fills along a gradient and glows in its last colour.
+struct GlowRing: View {
+    let fraction: Double
+    let colors: [Color]
+    let lineWidth: CGFloat
+
+    var body: some View {
+        let f = min(max(fraction, 0), 1)
+        ZStack {
+            Circle().stroke(Siris.hairline, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(f, 0.001))
+                .stroke(AngularGradient(colors: colors, center: .center, startAngle: .degrees(0), endAngle: .degrees(max(f, 0.01) * 360)),
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .shadow(color: (colors.last ?? Siris.accent).opacity(0.6), radius: lineWidth)
+        }
+        .padding(lineWidth / 2)
+    }
+}
+
+/// A capsule bar that fills along a gradient and glows.
+struct GlowBar: View {
+    let fraction: Double
+    let colors: [Color]
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Siris.hairline)
+                Capsule()
+                    .fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(geo.size.width * min(max(fraction, 0), 1), 5))
+                    .shadow(color: (colors.last ?? Siris.accent).opacity(0.6), radius: 4)
+            }
+        }
+        .frame(height: 5)
+    }
+}
+
+extension View {
+    /// SirisOS's glass: a dark see-through panel with a cyan rim, lit from the top.
+    func glassPanel(radius: CGFloat = 18) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(Siris.glassFill)
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(LinearGradient(colors: [Siris.accent.opacity(0.08), .clear], startPoint: .top, endPoint: .center))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .stroke(LinearGradient(colors: [Siris.rimHigh, Siris.rimLow], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                )
+        )
     }
 }
 
@@ -308,117 +577,6 @@ struct GoalGauge: View {
     }
 }
 
-struct GoalBars: View {
-    let goals: [Glance.Goal]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            ForEach(goals) { g in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(g.title).font(.caption.weight(.semibold)).foregroundStyle(Siris.ink).lineLimit(1)
-                        Spacer(minLength: 6)
-                        Text(g.figure).font(.caption2).foregroundStyle(g.isBehind ? Siris.warning : Siris.ink2).lineLimit(1)
-                    }
-                    ProgressView(value: g.fraction).tint(g.tint)
-                }
-            }
-        }
-    }
-}
-
-extension Glance.Goal {
-    var tint: Color { isBehind ? Siris.warning : Siris.mint }
-}
-
-// MARK: - Pieces
-
-struct Heading: View {
-    let text: String
-    let symbol: String
-    let stale: Bool
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Label(text, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(Siris.accent)
-            if stale {
-                Image(systemName: "icloud.slash").font(.caption2).foregroundStyle(Siris.ink3)
-                    .accessibilityLabel("Not up to date: SirisOS couldn't be reached")
-            }
-        }
-    }
-}
-
-struct NextEvent: View {
-    let glance: Glance
-    let lines: Int
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            if let start = glance.eventStart, let title = glance.event?.title {
-                Text(start, style: .time).font(.caption2.weight(.semibold)).foregroundStyle(Siris.ink2)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Siris.ink).lineLimit(lines)
-            } else {
-                Text("Nothing else on today").font(.subheadline).foregroundStyle(Siris.ink2).lineLimit(2)
-            }
-        }
-    }
-}
-
-struct NextTask: View {
-    let glance: Glance
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            if let line = glance.tasksLine {
-                Text(line).font(.caption2.weight(.semibold)).foregroundStyle(Siris.ink3)
-            }
-            if let next = glance.tasks?.next {
-                Text(next).font(.footnote).foregroundStyle(Siris.ink2).lineLimit(1)
-            }
-        }
-    }
-}
-
-struct Facts: View {
-    let glance: Glance
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let line = glance.readinessLine { Fact(symbol: "bolt.heart", text: line, path: "/health") }
-            if let line = glance.habitsLine { Fact(symbol: "checkmark.circle", text: line, path: "/") }
-            if let line = glance.gymLine { Fact(symbol: "dumbbell", text: line, path: "/gym") }
-            if let line = glance.renewalLine { Fact(symbol: "calendar.badge.exclamationmark", text: line, path: "/life") }
-        }
-    }
-}
-
-struct Fact: View {
-    let symbol: String
-    let text: String
-    let path: String
-
-    var body: some View {
-        Link(destination: AppLink.url(path)) {
-            Label {
-                Text(text).lineLimit(1).minimumScaleFactor(0.8)
-            } icon: {
-                Image(systemName: symbol).foregroundStyle(Siris.accent)
-            }
-            .font(.caption)
-            .foregroundStyle(Siris.ink2)
-        }
-    }
-}
-
-struct Footer: View {
-    let parts: [String?]
-
-    var body: some View {
-        Text(parts.compactMap { $0 }.joined(separator: " · "))
-            .font(.caption2).foregroundStyle(Siris.ink2).lineLimit(1).minimumScaleFactor(0.8)
-    }
-}
 
 struct Problem: View {
     let text: String
@@ -435,7 +593,7 @@ struct Problem: View {
         case .accessoryRectangular: Text(text).font(.caption).lineLimit(2)
         default:
             VStack(alignment: .leading, spacing: 6) {
-                Label("SirisOS", systemImage: "sparkles").font(.caption.weight(.semibold)).foregroundStyle(Siris.accent)
+                Eyebrow(text: "SirisOS", stale: false)
                 Text(text).font(.footnote).foregroundStyle(Siris.ink2)
                 Spacer(minLength: 0)
             }
@@ -445,13 +603,23 @@ struct Problem: View {
 }
 
 /// SirisOS's wallpaper behind a Home Screen widget; nothing behind a Lock Screen one (the system draws it).
+
+/// SirisOS's wallpaper behind a Home Screen widget (black under pools of blue light, as in the web app); nothing behind
+/// a Lock Screen one (the system draws it).
 struct WidgetBackdrop: View {
     let family: WidgetFamily
 
     var body: some View {
         switch family {
         case .accessoryInline, .accessoryCircular, .accessoryRectangular: Color.clear
-        default: Siris.wallpaper
+        default:
+            ZStack {
+                Color.black
+                RadialGradient(colors: [Siris.wall2.opacity(0.6), .clear], center: .topLeading, startRadius: 0, endRadius: 260)
+                RadialGradient(colors: [Siris.wall4.opacity(0.55), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 280)
+                RadialGradient(colors: [Siris.wall1.opacity(0.5), .clear], center: .center, startRadius: 0, endRadius: 300)
+                LinearGradient(colors: [.clear, Siris.wall3.opacity(0.7)], startPoint: .top, endPoint: .bottom)
+            }
         }
     }
 }
