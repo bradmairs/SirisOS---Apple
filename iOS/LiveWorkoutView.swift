@@ -342,9 +342,8 @@ struct LivePill: View {
                 .foregroundStyle(Siris.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(Capsule().fill(Siris.glassFill).background(.ultraThinMaterial, in: Capsule()))
-                .overlay(Capsule().strokeBorder(Siris.rimHigh, lineWidth: 1))
-                .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
+                .glass(interactive: true)  // 0.16.0: Liquid Glass on iOS 26, like SirisOS's dock under it
+                .shadow(color: .black.opacity(SirisGlass.isLiquid ? 0 : 0.5), radius: 14, y: 6)
             }
             .padding(.bottom, 90)  // above SirisOS's dock
             .transition(.move(edge: .bottom).combined(with: .opacity))

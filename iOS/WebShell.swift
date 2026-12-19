@@ -56,7 +56,31 @@ final class WebShell: NSObject, ObservableObject {
         overscroll = webView.scrollView.observe(\.contentOffset, options: [.new]) { scroll, _ in
             MainActor.assumeIsolated { WebShell.clampBottom(scroll) }
         }
+        // 0.16.0: SirisOS is an app, not a web page: no pinching it bigger or smaller, no double-tap zoom, and no
+        // jumping in when a text box is tapped. The page's viewport says so (WKWebView keeps to it, unlike Safari), and
+        // the scroll view won't zoom even if a page asks to.
+        config.userContentController.addUserScript(Self.noZoom)
+        webView.scrollView.delegate = self
+        webView.scrollView.minimumZoomScale = 1
+        webView.scrollView.maximumZoomScale = 1
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
     }
+
+    /// Fixes the page at its own width: `maximum-scale=1, user-scalable=no` on the viewport, added before the web app
+    /// runs and kept if the page replaces its viewport tag.
+    static let noZoom = WKUserScript(source: """
+        (function () {
+          var want = "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+          function fix() {
+            var m = document.querySelector('meta[name="viewport"]');
+            if (!m) { m = document.createElement("meta"); m.name = "viewport"; (document.head || document.documentElement).appendChild(m); }
+            if (m.content !== want) m.content = want;
+          }
+          fix();
+          document.addEventListener("DOMContentLoaded", fix);
+          document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+        })();
+        """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
 
     private var overscroll: NSKeyValueObservation?
 
@@ -157,6 +181,7 @@ final class WebShell: NSObject, ObservableObject {
     private func install(_ session: WebSession, on server: URL) -> String {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
+        controller.addUserScript(Self.noZoom)  // 0.16.0: removing the old session's script took this with it
         let origin = Self.origin(of: server)
         let source = """
         (function () {
@@ -322,6 +347,7 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         state = .ready
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false  // 0.16.0: WebKit can turn it back on per page
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -347,4 +373,17 @@ struct WebShellView: UIViewRepresentable {
     let shell: WebShell
     func makeUIView(context: Context) -> WKWebView { shell.webView }
     func updateUIView(_ view: WKWebView, context: Context) {}
+}
+
+/// 0.16.0: the web view's scroll view never zooms.
+extension WebShell: UIScrollViewDelegate {
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { nil }
+
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        scrollView.pinchGestureRecognizer?.isEnabled = false
+    }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        if scrollView.zoomScale != 1 { scrollView.setZoomScale(1, animated: false) }
+    }
 }

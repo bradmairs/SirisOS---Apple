@@ -33,6 +33,8 @@
 - [x] The car logbook from the Home Screen and Siri: log a work trip, and a receipt read by SirisAI (0.13.0, SirisOS 12.33 to 12.35)
 - [x] Quicker to open, and quick actions that work when they start the app (0.13.1)
 - [x] Work's Now tracker on the Lock Screen and in the Dynamic Island, with Siri ("Switch task") and a quick action (0.14.0, SirisOS 12.38)
+- [x] Liquid Glass on the native screens (cards, pill buttons, the live workout pill) on iOS 26, and no pinch-to-zoom (0.16.0)
+- [ ] A native Liquid Glass tab bar over the web app (step 2, needs a SirisOS change)
 - [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget)
