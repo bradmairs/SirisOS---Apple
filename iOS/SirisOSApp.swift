@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 import SirisKit
 
 @main
@@ -29,7 +30,14 @@ struct SirisOSApp: App {
                         if !WorkoutMirror.shared.isMirroring { model.gymSync.stop() }
                         AppLock.shared.wentAway()
                         Notifier.shared.scheduleRefresh()
+                        // 0.18.0: what changed in the app (a tick, a task) shows in the widgets once you leave it.
+                        WidgetCenter.shared.reloadAllTimelines()
                     }
+                }
+                .onOpenURL { url in
+                    // 0.18.0: a widget's tap, "sirisos://open?path=/tasks".
+                    guard let path = AppLink.path(from: url) else { return }
+                    Task { await model.openWhenReady(path) }
                 }
                 .overlay { LockOverlay() }
         }
@@ -160,6 +168,16 @@ final class AppModel: ObservableObject {
 
     /// 0.5.0: the SirisGym workout in progress, the same on the Watch and in SirisOS.
     lazy var gymSync = GymSync(api: api, watch: watch, model: self)
+
+    /// 0.18.0: open one of SirisOS's pages once start-up knows the pairing (a widget's tap can launch the app).
+    func openWhenReady(_ path: String) async {
+        var waited = 0
+        while launching && waited < 40 {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            waited += 1
+        }
+        NotificationCenter.default.post(name: Notifier.open, object: path)
+    }
 
     func start() async {
         paired = await api.isPaired
