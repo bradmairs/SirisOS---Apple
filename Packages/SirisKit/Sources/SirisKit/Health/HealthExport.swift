@@ -191,6 +191,26 @@ public enum HealthSyncWindow {
     }
 }
 
+/// 0.19.1: Health history sent again, once, so SirisAI can work out past sleep and readiness again by the new rules
+/// (SirisAI 4.52: sleep from the iPhone and the Watch together, as My SETSTRA counts it). Backwards from today, a month
+/// at a time (never more than `HealthSyncWindow.mostDays` in one go), down to `days` back.
+public enum HealthBackfill {
+    public static let days = 120
+    /// Bump to send the history again after a change to what's sent.
+    public static let round = 1
+
+    /// The next whole days to send, ending where the last one started (today's start for the first), or nil when it's
+    /// all been sent.
+    public static func next(sentFrom: Date?, now: Date, calendar: Calendar = .current) -> DateInterval? {
+        let today = calendar.startOfDay(for: now)
+        let oldest = calendar.date(byAdding: .day, value: -(days - 1), to: today)!
+        let end = sentFrom.map { calendar.startOfDay(for: $0) } ?? today
+        guard end > oldest else { return nil }
+        let start = Swift.max(oldest, calendar.date(byAdding: .day, value: -HealthSyncWindow.mostDays, to: end)!)
+        return DateInterval(start: start, end: end)
+    }
+}
+
 /// What SirisOS said about a Health import.
 public struct HealthImportResult: Decodable, Equatable, Sendable {
     public let ok: Bool
