@@ -415,6 +415,18 @@ struct SirisOSScreen: View {
                 EmptyView()
             }
         }
+        // 0.17.0: SirisOS's tab bar in Liquid Glass, where the page's own sat. Out of the way in a workout and under the
+        // page's sheets; it stays at the bottom when the keyboard is up, as iOS's own bars do.
+        .overlay(alignment: .bottom) {
+            if web.state == .ready, web.tabs.showing {
+                GlassTabBar(tabs: web.tabs) { web.tap($0) }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 14)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: web.tabs.showing)
         .task { await web.load() }
     }
 }

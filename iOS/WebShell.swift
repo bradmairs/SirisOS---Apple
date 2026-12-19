@@ -23,6 +23,10 @@ final class WebShell: NSObject, ObservableObject {
     private var server: URL?
     /// 0.5.0: the web app changed the SirisGym workout in progress (`{type: "gym"}`).
     var onGymChange: (() -> Void)?
+    /// 0.17.0: SirisOS's tabs, for the app's own Liquid Glass bar (SirisOS 12.47). `.none` until the page sends them.
+    @Published private(set) var tabs: WebTabs = .none
+    /// The app draws the tab bar itself where Apple's Liquid Glass is (iOS 26); before that, SirisOS keeps its own.
+    static let nativeTabs = SirisGlass.isLiquid
 
     init(api: APIClient, onUnpaired: @escaping () -> Void) {
         self.api = api
@@ -59,7 +63,7 @@ final class WebShell: NSObject, ObservableObject {
         // 0.16.0: SirisOS is an app, not a web page: no pinching it bigger or smaller, no double-tap zoom, and no
         // jumping in when a text box is tapped. The page's viewport says so (WKWebView keeps to it, unlike Safari), and
         // the scroll view won't zoom even if a page asks to.
-        config.userContentController.addUserScript(Self.noZoom)
+        addBaseScripts(to: config.userContentController)
         webView.scrollView.delegate = self
         webView.scrollView.minimumZoomScale = 1
         webView.scrollView.maximumZoomScale = 1
@@ -81,6 +85,21 @@ final class WebShell: NSObject, ObservableObject {
           document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
         })();
         """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+
+    /// 0.17.0: before SirisOS runs, tell it the app draws the tab bar, so it never shows its own first.
+    static let announceTabs = WKUserScript(source: WebTabs.announce, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+
+    /// The scripts every page gets: no zoom (0.16.0), and the tab bar's flag (0.17.0).
+    private func addBaseScripts(to controller: WKUserContentController) {
+        controller.addUserScript(Self.noZoom)
+        if Self.nativeTabs { controller.addUserScript(Self.announceTabs) }
+    }
+
+    /// 0.17.0: a tab tapped on the app's bar. The lens moves at once; the page opens the screen and confirms.
+    func tap(_ to: String) {
+        tabs = tabs.choosing(to)
+        run(WebTabs.tapScript(to))
+    }
 
     private var overscroll: NSKeyValueObservation?
 
@@ -181,7 +200,7 @@ final class WebShell: NSObject, ObservableObject {
     private func install(_ session: WebSession, on server: URL) -> String {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
-        controller.addUserScript(Self.noZoom)  // 0.16.0: removing the old session's script took this with it
+        addBaseScripts(to: controller)  // 0.16.0: removing the old session's script took these with it
         let origin = Self.origin(of: server)
         let source = """
         (function () {
@@ -222,6 +241,11 @@ extension WebShell: WKScriptMessageHandlerWithReply {
                                replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame, isSirisOS(message.frameInfo.request.url),
               let body = message.body as? [String: Any], let type = body["type"] as? String else {
+            replyHandler(nil, nil)
+            return
+        }
+        if type == "tabs" {  // 0.17.0: SirisOS's tab bar changed (SirisOS 12.47)
+            if Self.nativeTabs, let now = WebTabs(message: body), now != tabs { tabs = now }
             replyHandler(nil, nil)
             return
         }
@@ -345,6 +369,11 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
         top.present(alert, animated: true)
     }
 
+    /// 0.17.0: a new page (a reload, a notification's link) sends its own tabs; until then, no bar.
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        tabs = .none
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         state = .ready
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false  // 0.16.0: WebKit can turn it back on per page
@@ -364,6 +393,7 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        tabs = .none
         webView.reload()
     }
 }
