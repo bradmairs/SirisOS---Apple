@@ -108,6 +108,99 @@ public struct Glance: Codable, Equatable, Sendable {
         public var fraction: Double { min(max(percent / 100, 0), 1) }
     }
 
+    /// 0.19.0 (SirisOS 12.50): one of the last 7 days of Apple Health, for the Sleep and Activity charts.
+    public struct Day: Codable, Equatable, Sendable {
+        public var date: String
+        public var steps: Double?
+        public var sleepHours: Double?
+        public var exerciseMinutes: Double?
+        public var mindfulMinutes: Double?
+        public var activeEnergy: Double?
+        public var restingHeartRate: Double?
+        public var rested: Double?
+
+        enum CodingKeys: String, CodingKey {
+            case date, steps, rested
+            case sleepHours = "sleep_hours", exerciseMinutes = "exercise_minutes", mindfulMinutes = "mindful_minutes"
+            case activeEnergy = "active_energy", restingHeartRate = "resting_heart_rate"
+        }
+
+        public init(date: String, steps: Double? = nil, sleepHours: Double? = nil, exerciseMinutes: Double? = nil,
+                    mindfulMinutes: Double? = nil, activeEnergy: Double? = nil, restingHeartRate: Double? = nil, rested: Double? = nil) {
+            self.date = date
+            self.steps = steps
+            self.sleepHours = sleepHours
+            self.exerciseMinutes = exerciseMinutes
+            self.mindfulMinutes = mindfulMinutes
+            self.activeEnergy = activeEnergy
+            self.restingHeartRate = restingHeartRate
+            self.rested = rested
+        }
+
+        /// "M", "T", "W" for the chart's axis.
+        public var initial: String { Glance.weekdayInitial(date) }
+    }
+
+    /// 0.19.0: an event still to come today, for the Agenda widget.
+    public struct AgendaItem: Codable, Equatable, Sendable {
+        public var title: String
+        public var start: String
+        public var end: String?
+        public var location: String?
+
+        public init(title: String, start: String, end: String? = nil, location: String? = nil) {
+            self.title = title
+            self.start = start
+            self.end = end
+            self.location = location
+        }
+
+        public var startDate: Date? { Glance.date(start) }
+        public var endDate: Date? { end.flatMap { Glance.date($0) } }
+
+        /// On now: started, and not yet over.
+        public func isOn(at now: Date) -> Bool {
+            guard let s = startDate, s <= now else { return false }
+            return (endDate ?? s.addingTimeInterval(1800)) > now
+        }
+    }
+
+    /// 0.19.0: one of today's habits.
+    public struct HabitItem: Codable, Equatable, Sendable {
+        public var name: String
+        public var done: Bool
+        public var streak: Int
+
+        public init(name: String, done: Bool, streak: Int = 0) {
+            self.name = name
+            self.done = done
+            self.streak = streak
+        }
+    }
+
+    /// 0.19.0: this week in SirisGym, Monday first.
+    public struct GymWeek: Codable, Equatable, Sendable {
+        public var days: [Bool]
+        public var today: Int
+        public var perWeek: Int?
+
+        enum CodingKeys: String, CodingKey { case days, today, perWeek = "per_week" }
+
+        public init(days: [Bool], today: Int, perWeek: Int? = nil) {
+            self.days = days
+            self.today = today
+            self.perWeek = perWeek
+        }
+
+        public var trained: Int { days.filter { $0 }.count }
+
+        /// "2 of 4 this week", "3 this week".
+        public var line: String {
+            if let perWeek, perWeek > 0 { return "\(trained) of \(perWeek) this week" }
+            return "\(trained) this week"
+        }
+    }
+
     public var at: String?
     public var tasks: Tasks?
     public var event: Event?
@@ -116,9 +209,25 @@ public struct Glance: Codable, Equatable, Sendable {
     public var habits: Habits?
     public var renewal: Renewal?
     public var goals: [Goal]?
+    public var days: [Day]?
+    public var agenda: [AgendaItem]?
+    public var habitList: [HabitItem]?
+    public var gymWeek: GymWeek?
+    public var sleepGoal: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case at, tasks, event, readiness, gym, habits, renewal, goals, days, agenda
+        case habitList = "habit_list", gymWeek = "gym_week", sleepGoal = "sleep_goal"
+    }
 
     public init(at: String? = nil, tasks: Tasks? = nil, event: Event? = nil, readiness: Readiness? = nil, gym: Gym? = nil,
-                habits: Habits? = nil, renewal: Renewal? = nil, goals: [Goal]? = nil) {
+                habits: Habits? = nil, renewal: Renewal? = nil, goals: [Goal]? = nil, days: [Day]? = nil,
+                agenda: [AgendaItem]? = nil, habitList: [HabitItem]? = nil, gymWeek: GymWeek? = nil, sleepGoal: Double? = nil) {
+        self.days = days
+        self.agenda = agenda
+        self.habitList = habitList
+        self.gymWeek = gymWeek
+        self.sleepGoal = sleepGoal
         self.at = at
         self.tasks = tasks
         self.event = event
@@ -170,6 +279,43 @@ public struct Glance: Codable, Equatable, Sendable {
         case 1: return "\(renewal.name) tomorrow"
         default: return "\(renewal.name) in \(renewal.daysLeft) days"
         }
+    }
+
+    /// Last night: today's sleep, or yesterday's if today's hasn't arrived from the iPhone yet.
+    public var lastNight: Double? {
+        guard let days else { return nil }
+        return days.reversed().prefix(2).compactMap(\.sleepHours).first(where: { $0 > 0 })
+    }
+
+    /// The week's average night, of the nights with sleep.
+    public var sleepAverage: Double? {
+        let nights = (days ?? []).compactMap(\.sleepHours).filter { $0 > 0 }
+        return nights.isEmpty ? nil : nights.reduce(0, +) / Double(nights.count)
+    }
+
+    public var today: Day? { days?.last }
+
+    /// "7h 24m", "8h".
+    public static func hours(_ h: Double) -> String {
+        let minutes = Int((h * 60).rounded())
+        return minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m"
+    }
+
+    /// "9.1k", "860", "12k".
+    public static func compact(_ n: Double) -> String {
+        if n < 1000 { return String(Int(n.rounded())) }
+        let k = (n / 100).rounded() / 10
+        return (k == k.rounded() ? String(Int(k)) : String(format: "%.1f", k)) + "k"
+    }
+
+    /// "M" for a Monday ("2026-12-14").
+    public static func weekdayInitial(_ iso: String) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: String(iso.prefix(10))) else { return "" }
+        let i = Calendar(identifier: .gregorian).component(.weekday, from: d)  // 1 is Sunday
+        return ["S", "M", "T", "W", "T", "F", "S"][i - 1]
     }
 
     /// The goals that need a push first, as the server ordered them.

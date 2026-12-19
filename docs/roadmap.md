@@ -36,6 +36,7 @@
 - [x] Liquid Glass on the native screens (cards, pill buttons, the live workout pill) on iOS 26, and no pinch-to-zoom (0.16.0)
 - [x] SirisOS's tabs in Apple's own Liquid Glass tab bar on iOS 26, as in SETSTRA (0.17.0, redone in 0.17.1 as a real `TabView`; SirisOS 12.47)
 - [x] Home Screen and Lock Screen widgets, Today and Goals, replacing the Scriptable widget (0.18.0, SirisOS 12.49)
+- [x] More widgets with charts: Agenda, Sleep, Activity, Habits and SirisGym (0.19.0, SirisOS 12.50)
 - [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief

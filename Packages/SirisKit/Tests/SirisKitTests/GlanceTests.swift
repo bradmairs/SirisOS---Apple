@@ -70,3 +70,49 @@ final class AppLinkTests: XCTestCase {
         XCTAssertNil(AppLink.path(from: URL(string: "https://open?path=/tasks")!))
     }
 }
+
+/// 0.19.0: the Sleep, Activity, Agenda, Habits and SirisGym widgets (SirisOS 12.50).
+final class GlanceChartsTests: XCTestCase {
+    private let more = #"""
+    {"tasks":{"count":1,"next":null},
+     "days":[{"date":"2026-12-13","steps":8000,"sleep_hours":6.5},{"date":"2026-12-14","steps":12000,"sleep_hours":8},
+             {"date":"2026-12-15","steps":null,"sleep_hours":null},{"date":"2026-12-16","steps":9100,"sleep_hours":7},
+             {"date":"2026-12-17","steps":7000,"sleep_hours":7.5},{"date":"2026-12-18","steps":10400,"sleep_hours":7.4},
+             {"date":"2026-12-19","steps":3200,"sleep_hours":null,"exercise_minutes":12,"mindful_minutes":10,"resting_heart_rate":54}],
+     "agenda":[{"title":"Design review","start":"2026-12-19T09:30:00+11:00","end":"2026-12-19T10:30:00+11:00","location":"Room 2"},
+               {"title":"Gym","start":"2026-12-19T17:30:00+11:00","end":null,"location":null}],
+     "habit_list":[{"name":"Stretch","done":true,"streak":12},{"name":"Read","done":false,"streak":0}],
+     "gym_week":{"days":[true,false,true,false,false,false,false],"today":5,"per_week":4},"sleep_goal":8}
+    """#
+
+    func testTheWeekAndToday() throws {
+        let g = try JSONDecoder().decode(Glance.self, from: Data(more.utf8))
+        XCTAssertEqual(g.days?.count, 7)
+        XCTAssertEqual(g.days?.map(\.initial), ["S", "M", "T", "W", "T", "F", "S"])
+        XCTAssertEqual(g.lastNight, 7.4)  // today's night not in yet: yesterday's
+        XCTAssertEqual(try XCTUnwrap(g.sleepAverage), 7.28, accuracy: 0.001)
+        XCTAssertEqual(g.today?.steps, 3200)
+        XCTAssertEqual(g.today?.mindfulMinutes, 10)
+        XCTAssertEqual(g.sleepGoal, 8)
+        XCTAssertEqual(Glance.hours(7.4), "7h 24m")
+        XCTAssertEqual(Glance.hours(8), "8h")
+        XCTAssertEqual(Glance.compact(9120), "9.1k")
+        XCTAssertEqual(Glance.compact(12000), "12k")
+        XCTAssertEqual(Glance.compact(860), "860")
+    }
+
+    func testAgendaHabitsAndTheGymWeek() throws {
+        let g = try JSONDecoder().decode(Glance.self, from: Data(more.utf8))
+        let review = try XCTUnwrap(g.agenda?.first)
+        XCTAssertEqual(review.location, "Room 2")
+        XCTAssertTrue(review.isOn(at: try XCTUnwrap(WorkTime.date("2026-12-18T22:45:00Z"))))
+        XCTAssertFalse(review.isOn(at: try XCTUnwrap(WorkTime.date("2026-12-18T23:45:00Z"))))
+        let gym = try XCTUnwrap(g.agenda?.last)
+        XCTAssertTrue(gym.isOn(at: try XCTUnwrap(WorkTime.date("2026-12-19T06:45:00Z"))))  // no end: half an hour
+        XCTAssertEqual(g.habitList?.map(\.done), [true, false])
+        XCTAssertEqual(g.habitList?.first?.streak, 12)
+        XCTAssertEqual(g.gymWeek?.trained, 2)
+        XCTAssertEqual(g.gymWeek?.line, "2 of 4 this week")
+        XCTAssertEqual(Glance.GymWeek(days: [false, true], today: 1).line, "1 this week")
+    }
+}
