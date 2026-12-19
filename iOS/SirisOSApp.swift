@@ -406,7 +406,7 @@ struct SirisOSScreen: View {
                 } description: {
                     Text("\(why)\n\nAway from home, connect your VPN first.")
                 } actions: {
-                    Button("Try again") { Task { await web.load() } }.buttonStyle(.borderedProminent)
+                    Button("Try again") { Task { await web.load() } }.buttonStyle(SirisButtonStyle()).frame(maxWidth: 260)
                     Button("SirisGym and settings", action: showNative)
                 }
                 .background(Color.black)

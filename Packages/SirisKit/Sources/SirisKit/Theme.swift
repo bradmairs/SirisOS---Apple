@@ -56,7 +56,8 @@ extension Color {
     }
 }
 
-/// A glass card: frosted dark fill, a cyan rim lit from the top, soft shadow.
+/// A glass card: frosted dark fill, a cyan rim lit from the top, soft shadow. 0.16.0: Liquid Glass on iOS 26
+/// (`Glass.swift`), with its own edge and depth, so the rim and shadow are only drawn before that.
 public struct GlassCard: ViewModifier {
     let radius: CGFloat
     let padding: CGFloat
@@ -65,18 +66,8 @@ public struct GlassCard: ViewModifier {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Siris.glassFill)
-                    #if os(iOS)
-                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-                    #endif
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [Siris.rimHigh, Siris.rimLow], startPoint: .top, endPoint: .bottom), lineWidth: 1)
-            }
-            .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
+            .glass(in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(color: .black.opacity(SirisGlass.isLiquid ? 0 : 0.5), radius: 18, y: 10)
     }
 }
 
@@ -99,8 +90,9 @@ public struct SirisButtonStyle: ButtonStyle {
             .padding(.vertical, 10)
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity)
-            .background(Capsule().fill(tint))
-            .shadow(color: tint.opacity(0.45), radius: configuration.isPressed ? 4 : 12)
+            .contentShape(Capsule())
+            .glass(tint: tint, interactive: true)  // 0.16.0: tinted Liquid Glass on iOS 26, the solid pill before
+            .shadow(color: tint.opacity(SirisGlass.isLiquid ? 0 : 0.45), radius: configuration.isPressed ? 4 : 12)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
