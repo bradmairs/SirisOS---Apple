@@ -52,8 +52,9 @@ public enum SirisGlass {
     #if os(iOS) && compiler(>=6.2)
     @available(iOS 26.0, *)
     static func liquid(tint: Color?, interactive: Bool) -> Glass {
-        // Untinted glass gets a little of SirisOS's dark blue, so light text stays readable over the web view's light.
-        var g = Glass.regular.tint(tint ?? Siris.glassFill.opacity(0.45))
+        // 0.17.1: clear unless tinted, as in SETSTRA. 0.16.0's touch of dark blue made it milky grey.
+        var g = Glass.regular
+        if let tint { g = g.tint(tint) }
         if interactive { g = g.interactive() }
         return g
     }

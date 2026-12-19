@@ -34,7 +34,7 @@
 - [x] Quicker to open, and quick actions that work when they start the app (0.13.1)
 - [x] Work's Now tracker on the Lock Screen and in the Dynamic Island, with Siri ("Switch task") and a quick action (0.14.0, SirisOS 12.38)
 - [x] Liquid Glass on the native screens (cards, pill buttons, the live workout pill) on iOS 26, and no pinch-to-zoom (0.16.0)
-- [x] SirisOS's tab bar drawn by the app in Liquid Glass on iOS 26: a lens that slides and follows your finger, out of the way in a workout and under sheets (0.17.0, SirisOS 12.47)
+- [x] SirisOS's tabs in Apple's own Liquid Glass tab bar on iOS 26, as in SETSTRA (0.17.0, redone in 0.17.1 as a real `TabView`; SirisOS 12.47)
 - [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
 - [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: Home Screen and Lock Screen widgets (replacing the Scriptable widget)
