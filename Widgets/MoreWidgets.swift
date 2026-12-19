@@ -420,7 +420,7 @@ struct GymWidget: Widget {
         StaticConfiguration(kind: "SirisOSGym", provider: GlanceProvider()) { entry in
             GlanceWidgetView(entry: entry, path: "/gym") { g, family in
                 switch family {
-                case .accessoryRectangular: GymLockScreen(glance: g)
+                case .accessoryRectangular: GymWeekLockScreen(glance: g)
                 default: GymSmall(glance: g, stale: entry.stale)
                 }
             }
@@ -483,7 +483,7 @@ struct WeekStrip: View {
     }
 }
 
-struct GymLockScreen: View {
+struct GymWeekLockScreen: View {
     let glance: Glance
 
     var body: some View {
