@@ -38,9 +38,15 @@ final class WebTabsTests: XCTestCase {
         XCTAssertFalse(WebTabs.none.showing)
     }
 
-    func testKeepsToSixTabs() {
+    func testKeepsToFiveTabs() {
         let many = (0..<9).map { ["to": "/t\($0)", "label": "T\($0)"] }
         XCTAssertEqual(WebTabs(message: ["type": "tabs", "tabs": many, "active": 0])?.tabs.count, WebTabs.most)
+    }
+
+    func testHidingKeepsTheTabs() {
+        let tabs = WebTabs(tabs: [WebTab(to: "/", label: "Home")], active: 0, hidden: false)
+        XCTAssertEqual(tabs.hiding, WebTabs(tabs: tabs.tabs, active: 0, hidden: true))
+        XCTAssertFalse(tabs.hiding.showing)
     }
 
     func testATapMovesStraightThere() {

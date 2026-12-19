@@ -245,7 +245,11 @@ extension WebShell: WKScriptMessageHandlerWithReply {
             return
         }
         if type == "tabs" {  // 0.17.0: SirisOS's tab bar changed (SirisOS 12.47)
-            if Self.nativeTabs, let now = WebTabs(message: body), now != tabs { tabs = now }
+            if Self.nativeTabs, let now = WebTabs(message: body) {
+                // 0.17.1: no tabs (signed out) keeps the last ones, hidden, so the tab bar isn't pulled down and rebuilt.
+                let next = now.tabs.isEmpty ? tabs.hiding : now
+                if next != tabs { tabs = next }
+            }
             replyHandler(nil, nil)
             return
         }
@@ -371,7 +375,7 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
 
     /// 0.17.0: a new page (a reload, a notification's link) sends its own tabs; until then, no bar.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        tabs = .none
+        tabs = tabs.hiding  // 0.17.1: hidden, not gone, so the tabs don't come down and go back up
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -393,16 +397,9 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        tabs = .none
+        tabs = tabs.hiding
         webView.reload()
     }
-}
-
-/// The web view, for SwiftUI.
-struct WebShellView: UIViewRepresentable {
-    let shell: WebShell
-    func makeUIView(context: Context) -> WKWebView { shell.webView }
-    func updateUIView(_ view: WKWebView, context: Context) {}
 }
 
 /// 0.16.0: the web view's scroll view never zooms.

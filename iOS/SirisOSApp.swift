@@ -12,6 +12,7 @@ struct SirisOSApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .preferredColorScheme(.dark)  // 0.17.1: SirisOS is dark, so the glass and the bar are too (as in SETSTRA)
                 .task {
                     #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("-LiveActivityPreview") { GymLiveActivity.shared.preview(); return }
@@ -396,7 +397,12 @@ struct SirisOSScreen: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            WebShellView(shell: web).ignoresSafeArea()
+            // 0.17.1: on iOS 26, once SirisOS (12.47) has sent its tabs, they're in Apple's own tab bar, as in SETSTRA.
+            if WebShell.nativeTabs, !web.tabs.tabs.isEmpty {
+                SirisOSTabs(web: web)
+            } else {
+                WebHost(shell: web).ignoresSafeArea()
+            }
             switch web.state {
             case .loading:
                 ProgressView().tint(.white)
@@ -415,18 +421,6 @@ struct SirisOSScreen: View {
                 EmptyView()
             }
         }
-        // 0.17.0: SirisOS's tab bar in Liquid Glass, where the page's own sat. Out of the way in a workout and under the
-        // page's sheets; it stays at the bottom when the keyboard is up, as iOS's own bars do.
-        .overlay(alignment: .bottom) {
-            if web.state == .ready, web.tabs.showing {
-                GlassTabBar(tabs: web.tabs) { web.tap($0) }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 14)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: web.tabs.showing)
         .task { await web.load() }
     }
 }

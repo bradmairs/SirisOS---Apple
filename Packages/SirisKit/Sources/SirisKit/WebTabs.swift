@@ -31,8 +31,8 @@ public struct WebTabs: Equatable, Sendable {
 
     public static let none = WebTabs(tabs: [], active: -1, hidden: true)
     public static let fallbackSymbol = "square.grid.2x2"
-    /// More than this won't fit across a phone.
-    public static let most = 6
+    /// More than this and iOS's tab bar folds the rest into "More" (0.17.1: five, as iOS's bar holds on a phone).
+    public static let most = 5
 
     public init(tabs: [WebTab], active: Int, hidden: Bool) {
         self.tabs = tabs
@@ -53,6 +53,9 @@ public struct WebTabs: Equatable, Sendable {
         let active = message["active"] as? Int ?? (message["active"] as? NSNumber)?.intValue ?? -1
         self.init(tabs: tabs, active: active, hidden: message["hidden"] as? Bool ?? false)
     }
+
+    /// The same tabs, out of sight (0.17.1: a page loading, or signed out), so iOS's bar isn't taken down and rebuilt.
+    public var hiding: WebTabs { WebTabs(tabs: tabs, active: active, hidden: true) }
 
     /// Whether there's a bar to show.
     public var showing: Bool { !hidden && !tabs.isEmpty }
