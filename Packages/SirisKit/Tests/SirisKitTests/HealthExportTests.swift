@@ -74,6 +74,22 @@ final class HealthExportTests: XCTestCase {
         XCTAssertEqual(calendar.dateComponents([.month, .day], from: long.start), DateComponents(month: 11, day: 6))  // at most 31 days
     }
 
+    func testTheHistoryIsSentAgainAMonthAtATime() {
+        let now = at(6, 15)
+        var windows: [DateInterval] = []
+        var from: Date? = nil
+        while let w = HealthBackfill.next(sentFrom: from, now: now, calendar: calendar) {
+            windows.append(w)
+            from = w.start
+        }
+        XCTAssertEqual(windows.first?.end, at(6, 0), "up to today, which the usual sync sends")
+        XCTAssertEqual(windows.count, 4, "120 days, 31 at a time")
+        XCTAssertTrue(windows.allSatisfy { $0.duration <= Double(HealthSyncWindow.mostDays) * 86_400 + 3600 })
+        let oldest = calendar.date(byAdding: .day, value: -119, to: at(6, 0))!
+        XCTAssertEqual(windows.last?.start, oldest)
+        XCTAssertEqual(zip(windows, windows.dropFirst()).filter { $0.start != $1.end }.count, 0, "no gaps")
+    }
+
     func testSendsWithTheDeviceSession() async throws {
         let server = FakeServer()
         server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600,"username":"brad"}"#))

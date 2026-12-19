@@ -182,6 +182,7 @@ final class HealthSync: ObservableObject {
             lastSynced = now
             lastResult = "Sent \(export.count) readings: SirisOS saved \(result.summary)."
             defaults.set(now, forKey: "health.lastSynced")
+            try? await backfill(now: now)  // a failed month is tried again next sync
         } catch is CancellationError {
             return
         } catch HKError.errorDatabaseInaccessible {
@@ -190,6 +191,20 @@ final class HealthSync: ObservableObject {
             lastResult = "Didn't send: \(error.localizedDescription)"
         }
         defaults.set(lastResult, forKey: "health.lastResult")
+    }
+
+    /// 0.19.1: the last 120 days sent again, a month each sync, so SirisAI works out past sleep and readiness again.
+    private func backfill(now: Date) async throws {
+        let key = "health.backfill.\(HealthBackfill.round)"
+        let from = defaults.object(forKey: key) as? Date
+        if defaults.bool(forKey: key + ".done") { return }
+        guard let window = HealthBackfill.next(sentFrom: from, now: now, calendar: calendar) else {
+            defaults.set(true, forKey: key + ".done")
+            return
+        }
+        let export = try await read(window)
+        if !export.isEmpty { _ = try await api.importHealth(export) }
+        defaults.set(window.start, forKey: key)
     }
 
     // MARK: Reading
@@ -302,19 +317,13 @@ final class HealthSync: ObservableObject {
         }
     }
 
-    /// Sleep by stage. When a source (the Watch) gave stages, only staged sources are kept, so a phone's or a bed
-    /// sensor's plain "asleep" doesn't count the night twice.
+    /// Sleep by stage, from every source (the Watch, the iPhone, a bed sensor). 0.19.1: SirisAI counts the time asleep
+    /// as the union of them all, as My SETSTRA does (SirisAI 4.52), so overlaps aren't counted twice; keeping only the
+    /// staged sources lost a night the Watch half-missed.
     private func sleep(in window: DateInterval) async throws -> [HealthExport.SleepSegment] {
         let wider = DateInterval(start: window.start.addingTimeInterval(-12 * 3600), end: window.end)
-        let samples = try await categorySamples(.sleepAnalysis, in: wider)
-        let staged: Set<HealthExport.SleepStage> = [.core, .deep, .rem]
-        let stagedSources = Set(samples.filter { HealthExport.SleepStage(rawValue: $0.value).map(staged.contains) ?? false }
-            .map { $0.sourceRevision.source.bundleIdentifier })
-        return samples.compactMap { s in
-            guard let stage = HealthExport.SleepStage(rawValue: s.value) else { return nil }
-            if !stagedSources.isEmpty && !stagedSources.contains(s.sourceRevision.source.bundleIdentifier) { return nil }
-            if !stagedSources.isEmpty && stage == .asleep { return nil }
-            return .init(start: s.startDate, end: s.endDate, stage: stage)
+        return try await categorySamples(.sleepAnalysis, in: wider).compactMap { s in
+            HealthExport.SleepStage(rawValue: s.value).map { .init(start: s.startDate, end: s.endDate, stage: $0) }
         }
     }
 
