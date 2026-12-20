@@ -359,7 +359,7 @@ final class HealthSync: ObservableObject {
     }
 
     /// The name Health Auto Export would give it: SirisAI counts a name with "run" in it towards running km, and
-    /// SirisTrails keeps the walks and hikes.
+    /// SirisTrail keeps the walks and hikes.
     static func name(of workout: HKWorkout) -> String {
         let indoor = workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool
         let place = indoor == true ? "Indoor " : indoor == false ? "Outdoor " : ""

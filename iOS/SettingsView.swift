@@ -91,6 +91,9 @@ struct NotificationsSection: View {
                 if let last = notifier.lastCollected {
                     LabeledContent("Last checked", value: last.formatted(date: .omitted, time: .shortened))
                 }
+                Button(notifier.testing ? "Sending…" : "Send a test") { Task { await notifier.test() } }
+                    .disabled(notifier.testing)
+                if let result = notifier.testResult { Text(result).font(.footnote).foregroundStyle(.secondary) }
                 Button("Check now") { Task { await notifier.collect() } }
                 Button("Turn off", role: .destructive) { Task { await notifier.disable() } }
             } else {
@@ -100,7 +103,7 @@ struct NotificationsSection: View {
         } header: {
             Text("Notifications")
         } footer: {
-            Text("With an APNs key on your SirisOS server they arrive at once, through Apple. Without one, the app collects them when you open it and in the background (iOS picks when, usually within the hour). Inbox ones have Done, Snooze and the rest as buttons. SirisOS's quiet hours, roundups and daily cap apply as on the web.")
+            Text("With Apple's push key on your SirisOS server (add it in Inbox → Notifications) they arrive at once. Without it, the app collects them when you open it and in the background (iOS picks when, usually within the hour). Inbox ones have Done, Snooze and the rest as buttons. SirisOS's quiet hours, roundups and daily cap apply.")
         }
     }
 }

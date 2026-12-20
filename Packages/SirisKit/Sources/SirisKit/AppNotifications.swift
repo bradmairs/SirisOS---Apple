@@ -50,6 +50,13 @@ public struct NotificationSettings: Decodable, Equatable, Sendable {
     public let instant: Bool?
 }
 
+/// 0.20.0: how a test went (SirisOS 12.55), with what to do about it in words.
+public struct NotificationTest: Decodable, Equatable, Sendable {
+    public let sent: Bool
+    public let instant: Bool
+    public let detail: String
+}
+
 /// 0.12.0: the phone's APNs device token, as SirisOS wants it.
 public enum PushToken {
     public static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
@@ -79,6 +86,11 @@ extension APIClient {
     public func registerNotifications(topics: [String], label: String, apns: String? = nil, apnsEnv: String? = nil) async throws -> NotificationSettings {
         let body = TopicsIn(topics: topics, label: label, apns: apns, apns_env: apns == nil ? nil : apnsEnv)
         return try await Self.decoder.decode(NotificationSettings.self, from: request("PUT", "/api/v1/push/app", body: Self.encoder.encode(body)))
+    }
+
+    /// 0.20.0: a real notification to this iPhone (SirisOS 12.55).
+    public func testNotification() async throws -> NotificationTest {
+        try await Self.decoder.decode(NotificationTest.self, from: request("POST", "/api/v1/push/app/test", body: nil))
     }
 
     public func unregisterNotifications() async throws {

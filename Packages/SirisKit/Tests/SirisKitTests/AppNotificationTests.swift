@@ -47,4 +47,14 @@ final class AppNotificationTests: XCTestCase {
         let batch = try await api.collectNotifications(after: 3)
         XCTAssertEqual(batch.items.first?.pushed, true)
     }
+
+    func testSendsATestAndSaysHowItWent() async throws {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600}"#))
+        server.on("/api/v1/push/app/test", (200, #"{"registered":true,"sent":false,"instant":false,"detail":"Apple turned down the key."}"#))
+        let store = MemoryCredentialStore(Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "sdk_abc", deviceID: "d1", deviceName: "iPhone"))
+        let result = try await APIClient(store: store, transport: server).testNotification()
+        XCTAssertEqual(result, NotificationTest(sent: false, instant: false, detail: "Apple turned down the key."))
+        XCTAssertEqual(server.seen.last?.httpMethod, "POST")
+    }
 }

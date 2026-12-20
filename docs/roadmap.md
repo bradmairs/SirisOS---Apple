@@ -20,14 +20,14 @@
 - [ ] Watch: an empty workout (pick exercises on the Watch)
 - [ ] Watch: complications and a Smart Stack widget (next workout, rest left)
 - [ ] iPhone: after a workout, the summary, records and how it felt
-- [ ] iPhone: State of Mind (iOS 18) and workout routes to SirisTrails, from Health
+- [ ] iPhone: State of Mind (iOS 18) and workout routes to SirisTrail, from Health
 - [x] iPhone: SirisGym live from the Watch (heart rate, sets, rest), SirisOS look, native notifications, Face ID lock (0.4.0, SirisOS 12.25)
 - [x] One SirisGym workout on the iPhone and the Watch: start, log, finish or discard on either; live heart rate and calories on the workout pages (0.5.0, SirisOS 12.26)
 - [x] Watch fixes: a working − button, a rest timer that fits, staying on screen until the end, the iPhone's starting numbers per set, a keypad for the weight (0.6.0)
 - [x] No blank pull-up, swipe right for the menu, Face ID for Clarity, notifications once, the workout card expands, the Watch's effort rating (0.7.0, SirisOS 12.29)
 - [x] Watch and iPhone in step with the phone locked (workout mirroring), started on either is on both, the phone follows the Watch to the next exercise, waiting numbers both ways (0.8.0, SirisOS 12.30)
 - [x] Readiness from the night's HRV (`hrv_overnight` worked out on the phone), active and total calories on the Watch, the Fitness Focus how-to (0.9.0, SirisAI 4.44)
-- [x] Walk photos from Apple Photos added to SirisTrails by date, time and route (0.10.0, SirisOS 12.31)
+- [x] Walk photos from Apple Photos added to SirisTrail by date, time and route (0.10.0, SirisOS 12.31)
 - [x] SirisGym on the Lock Screen and in the Dynamic Island: the set, its weight, the rest, and Done, − and + buttons (0.11.0)
 - [x] Instant notifications through Apple's push service, with their buttons (0.12.0, SirisOS 12.32 and an APNs key)
 - [x] The car logbook from the Home Screen and Siri: log a work trip, and a receipt read by SirisAI (0.13.0, SirisOS 12.33 to 12.35)
@@ -37,8 +37,8 @@
 - [x] SirisOS's tabs in Apple's own Liquid Glass tab bar on iOS 26, as in SETSTRA (0.17.0, redone in 0.17.1 as a real `TabView`; SirisOS 12.47)
 - [x] Home Screen and Lock Screen widgets, Today and Goals, replacing the Scriptable widget (0.18.0, SirisOS 12.49)
 - [x] More widgets with charts: Agenda, Sleep, Activity, Habits and SirisGym (0.19.0, SirisOS 12.50)
+- [x] Notifications asked for once, a "Send a test" button, and the push token sent at every launch (0.20.0, SirisOS 12.55)
 - [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
-- [ ] Notifications through APNs (instant) once the paid Apple Developer Program is set up
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief
 - [ ] Offline: a local copy of tasks, habits and the gym history (see [offline.md](offline.md))
 

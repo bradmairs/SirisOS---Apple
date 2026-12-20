@@ -3,7 +3,7 @@ import Foundation
 /// Apple Health and Fitness, shaped like Health Auto Export's JSON, for `POST /api/v1/health/import/app`
 /// (SirisOS 12.24).
 ///
-/// SirisOS sends it the way it sent an export: walks to SirisTrails, the rest to SirisAI. SirisAI already reads this
+/// SirisOS sends it the way it sent an export: walks to SirisTrail, the rest to SirisAI. SirisAI already reads this
 /// shape (`app/health/auto_export.py`), so the app only has to match it.
 /// - Readings go **an hour at a time, dated on the hour.** SirisAI then reads the export as "by hour" and keeps each
 ///   hour's sum, so sending today again replaces those hours instead of adding them twice.
