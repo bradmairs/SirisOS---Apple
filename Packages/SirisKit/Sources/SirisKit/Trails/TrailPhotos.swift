@@ -1,6 +1,6 @@
 import Foundation
 
-/// 0.10.0: SirisTrails walk photos from Apple Photos (SirisOS 12.31, GET /api/v1/trails/apple-photos).
+/// 0.10.0: SirisTrail walk photos from Apple Photos (SirisOS 12.31, GET /api/v1/trails/apple-photos).
 /// The server says which recent walks want photos; the phone picks the pictures taken during each one,
 /// on or near its route, and sends them one at a time. Apple Photos itself is never changed.
 public struct PhotoWalks: Decodable, Sendable {

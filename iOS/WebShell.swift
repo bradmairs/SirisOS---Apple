@@ -263,6 +263,11 @@ extension WebShell: WKScriptMessageHandlerWithReply {
             replyHandler(nil, nil)
             return
         }
+        if type == "settings" {  // 0.20.0: Inbox → Notifications opens the app's Settings (SirisOS 12.55)
+            AppModel.shared.requested = QuickAction.settings
+            replyHandler(true, nil)
+            return
+        }
         if type == "faceid" {  // 0.7.0: Clarity and the journal, unlocked with the app's own Face ID (SirisOS 12.29)
             Task { replyHandler(await faceIDUnlock(), nil) }
             return

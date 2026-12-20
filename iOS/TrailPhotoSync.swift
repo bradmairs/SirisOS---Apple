@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import SirisKit
 
-/// 0.10.0: photos taken on a SirisTrails walk go to that walk by themselves, from Apple Photos.
+/// 0.10.0: photos taken on a SirisTrail walk go to that walk by themselves, from Apple Photos.
 /// Off until turned on in Settings (it asks to read the library). When the app opens, at most every half hour, it asks
 /// SirisOS which recent walks want photos, finds the pictures taken during each (on or near the route, or with no
 /// location) and sends each as a 2048 px JPEG with a small thumbnail. Nothing in Apple Photos is changed.
@@ -139,9 +139,9 @@ struct TrailPhotosSection: View {
                     .disabled(photos.syncing)
             }
         } header: {
-            Text("SirisTrails")
+            Text("SirisTrail")
         } footer: {
-            Text("Photos you take on a walk or hike are added to it in SirisTrails when you open the app: ones taken during it, from 20 minutes before to after, on or near the route. Ones you remove from a walk aren't added again, and Apple Photos isn't changed.")
+            Text("Photos you take on a walk or hike are added to it in SirisTrail when you open the app: ones taken during it, from 20 minutes before to after, on or near the route. Ones you remove from a walk aren't added again, and Apple Photos isn't changed.")
         }
     }
 }

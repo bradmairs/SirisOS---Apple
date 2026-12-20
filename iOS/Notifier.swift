@@ -19,6 +19,8 @@ final class Notifier: NSObject, ObservableObject {
     @Published private(set) var topics: Set<String>
     @Published private(set) var lastCollected: Date?
     @Published var problem: String?
+    @Published private(set) var testing = false
+    @Published private(set) var testResult: String?
     /// 0.12.0: notifications come straight through Apple, not only when the app collects them.
     @Published private(set) var instant: Bool
 
@@ -63,12 +65,11 @@ final class Notifier: NSObject, ObservableObject {
         return settings
     }
 
-    /// iOS gave the app its push token (at each launch, once notifications are on): pass it to SirisOS if it changed.
+    /// iOS gave the app its push token (at each launch, once notifications are on): pass it to SirisOS.
+    /// 0.20.0: every launch, not only when it changed. SirisOS drops a token Apple refuses, and never got it back.
     func gotPushToken(_ data: Data) async {
-        let hex = PushToken.hex(data)
-        let changed = hex != pushToken
-        pushToken = hex
-        guard enabled, changed || !instant else { return }
+        pushToken = PushToken.hex(data)
+        guard enabled else { return }
         _ = try? await register()
     }
 
@@ -85,6 +86,28 @@ final class Notifier: NSObject, ObservableObject {
     }
 
     // MARK: Turning on and off
+
+    /// 0.20.0: SirisOS's notifications are this app's now (web push is archived), so ask once, if iOS never has.
+    private func askOnce() async {
+        guard !enabled, !defaults.bool(forKey: "notify.asked"), await api.isPaired,
+              await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined else { return }
+        defaults.set(true, forKey: "notify.asked")
+        await enable()
+    }
+
+    /// 0.20.0: a real notification from the server to this iPhone, and how it went.
+    func test() async {
+        testing = true
+        defer { testing = false }
+        do {
+            let result = try await api.testNotification()
+            instant = result.instant
+            testResult = result.detail
+            if !result.instant { await collect() }  // waiting in SirisOS's queue: bring it in now
+        } catch {
+            testResult = "Couldn't send one: \(error.localizedDescription) It needs SirisOS 12.55."
+        }
+    }
 
     func enable() async {
         do {
@@ -121,7 +144,11 @@ final class Notifier: NSObject, ObservableObject {
 
     /// Back in the app: tell SirisOS this is the device in use, collect, and clear the badge.
     func cameBack() async {
+        await askOnce()
         guard enabled else { return }
+        // 0.20.0: turned off in iOS Settings since: say so, rather than go quiet.
+        let allowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied
+        problem = allowed ? nil : "Notifications are off for SirisOS in iOS Settings → Notifications → SirisOS."
         await api.markActive(label: UIDevice.current.name)
         await collect()
         try? await UNUserNotificationCenter.current().setBadgeCount(0)
@@ -246,10 +273,10 @@ final class Notifier: NSObject, ObservableObject {
 }
 
 extension Notifier: UNUserNotificationCenterDelegate {
-    /// In the app, SirisOS shows its own banners, so these stay in the list only.
+    /// In the app, SirisOS shows its own banners, so these stay in the list only. A test (0.20.0) shows, as it's asked for here.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        [.list]
+        notification.request.content.threadIdentifier == "test" ? [.banner, .list, .sound] : [.list]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

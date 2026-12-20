@@ -50,6 +50,7 @@ enum QuickAction {
     static let trip = "com.bradmairs.sirisos.trip"  // 0.13.0: the car logbook
     static let receipt = "com.bradmairs.sirisos.receipt"
     static let work = "com.bradmairs.sirisos.work"  // 0.14.0: Work's Now tracker
+    static let settings = "com.bradmairs.sirisos.settings"  // 0.20.0: asked for by SirisOS's page, not on the icon
     static let notification = Notification.Name("SirisOSQuickAction")
     @MainActor static var pending: String?
 
@@ -276,6 +277,7 @@ final class AppModel: ObservableObject {
         paired = true
         await checkVersions()
         await syncWatch()
+        await Notifier.shared.cameBack()  // 0.20.0: asks to turn notifications on, the first time
     }
 
     func forget() async {
@@ -328,14 +330,15 @@ final class AppModel: ObservableObject {
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @State private var showingNative = false
+    @State private var nativeTab = NativeScreens.Tab.gym
     @State private var car: CarSheet?
 
     var body: some View {
         Group {
             if model.paired {
-                SirisOSScreen(web: model.web, showNative: { showingNative = true })
+                SirisOSScreen(web: model.web, showNative: { nativeTab = .gym; showingNative = true })
                     .overlay(alignment: .bottom) { LivePill() }
-                    .sheet(isPresented: $showingNative) { NativeScreens() }
+                    .sheet(isPresented: $showingNative) { NativeScreens(tab: $nativeTab) }
                     .fullScreenCover(isPresented: $model.showingLive) { LiveWorkoutView() }
                     .background {
                         // 0.13.0: on its own view, so it never fights the sheet above.
@@ -396,9 +399,10 @@ extension RootView {
                 showingNative = false
                 model.showingLive = false
                 model.web.open(path: "/work")
-            } else if type == QuickAction.native {
+            } else if type == QuickAction.native || type == QuickAction.settings {
                 car = nil
                 model.showingLive = false
+                nativeTab = type == QuickAction.settings ? .settings : .gym
                 showingNative = true
             } else if let which = QuickAction.car(type) {
                 open(which)
@@ -445,12 +449,17 @@ struct SirisOSScreen: View {
 
 /// The app's own screens: SirisGym (the plan for the Watch, the outbox) and Settings.
 struct NativeScreens: View {
+    enum Tab { case gym, settings }
+    @Binding var tab: Tab
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             NavigationStack { GymView() }
                 .tabItem { Label("SirisGym", systemImage: "dumbbell") }
+                .tag(Tab.gym)
             NavigationStack { SettingsView() }
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag(Tab.settings)
         }
     }
 }
