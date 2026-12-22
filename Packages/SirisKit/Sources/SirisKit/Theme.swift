@@ -6,7 +6,10 @@ public enum Siris {
     public static let accent = Color(hex: 0x5FD3FF)
     public static let accentStrong = Color(hex: 0x26A9E0)
     public static let accentInk = Color(hex: 0x03121C)
-    public static let mint = Color(hex: 0x8AF5C8)  // --accent-2 and --good
+    /// Done: SETSTRA's green, as `--good` in SirisOS (0.21.1), with the light and deep ends of its gradient.
+    public static let mint = Color(hex: 0x34E09C)
+    public static let mintLight = Color(hex: 0x9BFFD4)
+    public static let mintDeep = Color(hex: 0x16C784)
     public static let warning = Color(hex: 0xFFB547)
     public static let critical = Color(hex: 0xFF6B6B)
     public static let brain = Color(hex: 0x9B72F7)
