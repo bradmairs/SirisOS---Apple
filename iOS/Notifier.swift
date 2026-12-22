@@ -225,7 +225,10 @@ final class Notifier: NSObject, ObservableObject {
     }
 
     private func restoreCategories() {
-        let saved = defaults.dictionary(forKey: "notify.categories") as? [String: [[String]]] ?? [:]
+        var saved = defaults.dictionary(forKey: "notify.categories") as? [String: [[String]]] ?? [:]
+        for actions in AppNotification.known {  // 0.21.0
+            saved[AppNotification.category(actions)] = actions.map { [$0.action, $0.title] }
+        }
         let restored = saved.filter { !categories.contains($0.key) }.map { id, pairs in
             Self.category(id, pairs.compactMap { $0.count == 2 ? AppNotification.Action(action: $0[0], title: $0[1]) : nil })
         }

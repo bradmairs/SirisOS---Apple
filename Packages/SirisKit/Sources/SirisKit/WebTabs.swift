@@ -28,13 +28,17 @@ public struct WebTabs: Equatable, Sendable {
     public var active: Int
     /// A workout, or a sheet, dialog or the menu open on the page: the bar gets out of the way.
     public var hidden: Bool
+    /// 0.21.0: the page you're on, "/tasks" or "/tasks?new=1" (an older SirisOS doesn't say:
+    /// then it's the active tab).
+    public var path: String?
 
     public static let none = WebTabs(tabs: [], active: -1, hidden: true)
     public static let fallbackSymbol = "square.grid.2x2"
     /// More than this and iOS's tab bar folds the rest into "More" (0.17.1: five, as iOS's bar holds on a phone).
     public static let most = 5
 
-    public init(tabs: [WebTab], active: Int, hidden: Bool) {
+    public init(tabs: [WebTab], active: Int, hidden: Bool, path: String? = nil) {
+        self.path = path
         self.tabs = tabs
         self.active = tabs.indices.contains(active) ? active : -1
         self.hidden = hidden
@@ -51,18 +55,29 @@ public struct WebTabs: Equatable, Sendable {
             return WebTab(to: to, label: label, symbol: symbol, badge: badge)
         }
         let active = message["active"] as? Int ?? (message["active"] as? NSNumber)?.intValue ?? -1
-        self.init(tabs: tabs, active: active, hidden: message["hidden"] as? Bool ?? false)
+        self.init(tabs: tabs, active: active, hidden: message["hidden"] as? Bool ?? false,
+                  path: message["path"] as? String)
     }
 
     /// The same tabs, out of sight (0.17.1: a page loading, or signed out), so iOS's bar isn't taken down and rebuilt.
-    public var hiding: WebTabs { WebTabs(tabs: tabs, active: active, hidden: true) }
+    public var hiding: WebTabs { WebTabs(tabs: tabs, active: active, hidden: true, path: path) }
+
+    /// 0.21.0: signed out: the same, and on no page, so none of the app's own screens covers the sign-in.
+    public var signedOut: WebTabs { WebTabs(tabs: tabs, active: active, hidden: true) }
+
+    /// 0.21.0: the app has its own Tasks screen for exactly this page. One that asks for more (a task to open, say)
+    /// stays with SirisOS's.
+    public var onTasks: Bool {
+        if let path { return path == "/tasks" }
+        return showing && tabs.indices.contains(active) && tabs[active].to == "/tasks"
+    }
 
     /// Whether there's a bar to show.
     public var showing: Bool { !hidden && !tabs.isEmpty }
 
     /// Straight onto the tapped tab, before the page says so.
     public func choosing(_ to: String) -> WebTabs {
-        WebTabs(tabs: tabs, active: tabs.firstIndex { $0.to == to } ?? active, hidden: hidden)
+        WebTabs(tabs: tabs, active: tabs.firstIndex { $0.to == to } ?? active, hidden: hidden, path: to)
     }
 
     /// The tab under a finger `x` points along a bar `width` wide, the tabs sharing it evenly.

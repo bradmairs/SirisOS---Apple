@@ -16,6 +16,7 @@ struct SirisWidgets: WidgetBundle {
         ActivityWidget()
         HabitsWidget()
         GymWidget()
+        FuelWidget()  // 0.21.0
     }
 }
 

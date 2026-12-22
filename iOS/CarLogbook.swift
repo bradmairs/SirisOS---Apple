@@ -9,7 +9,7 @@ import SirisKit
 
 /// Which car screen to show over SirisOS.
 enum CarSheet: String, Identifiable {
-    case trip, receipt
+    case trip, receipt, fuel
     var id: String { rawValue }
 }
 

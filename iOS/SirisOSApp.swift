@@ -37,6 +37,10 @@ struct SirisOSApp: App {
                 .onOpenURL { url in
                     // 0.18.0: a widget's tap, "sirisos://open?path=/tasks".
                     guard let path = AppLink.path(from: url) else { return }
+                    if path == AppLink.fillUp {  // 0.21.0: the Fuel widget
+                        Task { await model.whenReady(); model.requested = QuickAction.fuel }
+                        return
+                    }
                     Task { await model.openWhenReady(path) }
                 }
                 .overlay { LockOverlay() }
@@ -49,6 +53,7 @@ enum QuickAction {
     static let native = "com.bradmairs.sirisos.native"
     static let trip = "com.bradmairs.sirisos.trip"  // 0.13.0: the car logbook
     static let receipt = "com.bradmairs.sirisos.receipt"
+    static let fuel = "com.bradmairs.sirisos.fuel"  // 0.21.0: a fill-up, from the widget
     static let work = "com.bradmairs.sirisos.work"  // 0.14.0: Work's Now tracker
     static let settings = "com.bradmairs.sirisos.settings"  // 0.20.0: asked for by SirisOS's page, not on the icon
     static let notification = Notification.Name("SirisOSQuickAction")
@@ -72,6 +77,7 @@ enum QuickAction {
         switch type {
         case trip: return .trip
         case receipt: return .receipt
+        case fuel: return .fuel
         default: return nil
         }
     }
@@ -167,17 +173,24 @@ final class AppModel: ObservableObject {
         return shell
     }()
 
+    /// 0.21.0: the app's own Tasks screen. Kept, so going back to it shows the list straight away.
+    lazy var tasks = TasksStore(api: api)
+
     /// 0.5.0: the SirisGym workout in progress, the same on the Watch and in SirisOS.
     lazy var gymSync = GymSync(api: api, watch: watch, model: self)
 
     /// 0.18.0: open one of SirisOS's pages once start-up knows the pairing (a widget's tap can launch the app).
     func openWhenReady(_ path: String) async {
+        await whenReady()
+        NotificationCenter.default.post(name: Notifier.open, object: path)
+    }
+
+    func whenReady() async {
         var waited = 0
         while launching && waited < 40 {
             try? await Task.sleep(nanoseconds: 100_000_000)
             waited += 1
         }
-        NotificationCenter.default.post(name: Notifier.open, object: path)
     }
 
     func start() async {
@@ -346,6 +359,7 @@ struct RootView: View {
                             switch which {
                             case .trip: CarTripView()
                             case .receipt: CarReceiptView(openCamera: true)
+                            case .fuel: FuelFillView()
                             }
                         }
                     }
