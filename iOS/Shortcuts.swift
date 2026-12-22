@@ -125,6 +125,37 @@ struct StopWorkTaskIntent: AppIntent {
     }
 }
 
+/// 0.21.0: "Log fuel in SirisOS", at the pump: Siri asks for the litres, the cost and the odometer.
+struct LogFuelIntent: AppIntent {
+    static let title: LocalizedStringResource = "Log a fill-up"
+    static let description = IntentDescription("Adds a fuel fill-up to the car in SirisOS: the litres, the cost and the odometer.")
+
+    @Parameter(title: "Litres", requestValueDialog: "How many litres?")
+    var litres: Double
+
+    @Parameter(title: "Cost", requestValueDialog: "What did it cost, in dollars?")
+    var cost: Double
+
+    @Parameter(title: "Odometer", requestValueDialog: "What's on the odometer? Say zero to leave it out.")
+    var odometer: Double
+
+    @Parameter(title: "Filled to the top", default: true)
+    var full: Bool
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let api = AppModel.shared.api
+        let fill = FillDraft(date: CarDay.string(Date()), litres: litres, amount: cost, km: odometer > 0 ? odometer : nil, full: full)
+        if let problem = fill.problem(last: nil) { return .result(dialog: IntentDialog(stringLiteral: "Not saved. " + problem)) }
+        do {
+            try await api.addFill(fill)
+        } catch {
+            return .result(dialog: IntentDialog(stringLiteral: "Not saved. " + error.localizedDescription))
+        }
+        return .result(dialog: IntentDialog(stringLiteral: "Logged " + fill.summary))
+    }
+}
+
 struct SirisOSShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SendHealthIntent(), phrases: ["Send my health to \(.applicationName)", "Sync \(.applicationName) health"],
@@ -135,6 +166,8 @@ struct SirisOSShortcuts: AppShortcutsProvider {
                     shortTitle: "Work Trip", systemImageName: "car")
         AppShortcut(intent: CarReceiptIntent(), phrases: ["Add a car receipt to \(.applicationName)", "Scan a fuel docket in \(.applicationName)"],
                     shortTitle: "Car Receipt", systemImageName: "doc.text.viewfinder")
+        AppShortcut(intent: LogFuelIntent(), phrases: ["Log fuel in \(.applicationName)", "Log a fill-up in \(.applicationName)", "I filled up the car in \(.applicationName)"],
+                    shortTitle: "Fill-up", systemImageName: "fuelpump")
         AppShortcut(intent: SwitchWorkTaskIntent(), phrases: ["Switch task in \(.applicationName)", "Start a work task in \(.applicationName)", "Switch work in \(.applicationName)"],
                     shortTitle: "Switch Task", systemImageName: "timer")
         AppShortcut(intent: PauseWorkTaskIntent(), phrases: ["Pause work in \(.applicationName)", "Pause the work timer in \(.applicationName)"],

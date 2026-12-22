@@ -354,6 +354,9 @@ extension APIClient {
 
 /// 0.18.0: a widget's tap opens one of SirisOS's pages in the app: `sirisos://open?path=/tasks`.
 public enum AppLink {
+    /// 0.21.0: the app's own fill-up screen, not one of SirisOS's pages.
+    public static let fillUp = "/app/fill-up"
+
     public static func url(_ path: String) -> URL {
         var c = URLComponents()
         c.scheme = "sirisos"

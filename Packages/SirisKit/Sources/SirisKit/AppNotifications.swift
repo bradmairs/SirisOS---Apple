@@ -29,10 +29,22 @@ public struct AppNotification: Decodable, Equatable, Sendable, Identifiable {
 
     public var id: Int { seq }
 
+    /// 0.21.0: buttons known from the start. The app learns the others from the queue, but one that comes straight from
+    /// Apple before its first time in the queue would have none, and this one comes once a morning (SirisOS's "How
+    /// rested do you feel?").
+    public static let known: [[Action]] = [
+        [Action(action: "rested-5", title: "Great"), Action(action: "rested-4", title: "Rested"), Action(action: "rested-3", title: "OK"),
+         Action(action: "rested-2", title: "Tired"), Action(action: "rested-1", title: "Exhausted")],
+    ]
+
+    public static func category(_ actions: [Action]) -> String {
+        "sirisos." + actions.map(\.action).joined(separator: ".")
+    }
+
     /// Notifications with the same buttons share a category, named by their actions ("done.later.snooze").
     public var category: String? {
         guard let actions, !actions.isEmpty, token != nil else { return nil }
-        return "sirisos." + actions.map(\.action).joined(separator: ".")
+        return Self.category(actions)
     }
 }
 
