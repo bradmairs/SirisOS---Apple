@@ -116,6 +116,17 @@ public struct HealthExport: Equatable, Sendable {
         self.moods = moods
     }
 
+    /// Minutes added up for each hour they started in. One with no length (a brush logged as a moment) counts as a tenth
+    /// of a minute, so it still shows it happened.
+    public static func minutesByHour(_ spans: [(start: Date, end: Date)], calendar: Calendar = .current) -> [Reading] {
+        var byHour: [Date: Double] = [:]
+        for span in spans {
+            guard let hour = calendar.dateInterval(of: .hour, for: span.start)?.start else { continue }
+            byHour[hour, default: 0] += Swift.max(0.1, span.end.timeIntervalSince(span.start) / 60)
+        }
+        return byHour.keys.sorted().map { .qty($0, byHour[$0]!) }
+    }
+
     public var isEmpty: Bool { metrics.allSatisfy(\.readings.isEmpty) && sleep.isEmpty && workouts.isEmpty && moods.isEmpty }
 
     /// How many readings, sleep segments, workouts and moods, for the "what was sent" line.
