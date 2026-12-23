@@ -9,6 +9,7 @@ import SirisKit
 ///   breathing, blood oxygen, wrist temperature, sleep stages, mindful minutes, body measurements, water, caffeine,
 ///   food energy and protein, and workouts with their heart rate. From 0.15.0 also alcoholic drinks, and on iOS 18
 ///   breathing disturbances in sleep and State of Mind, for "what's costing your sleep" (SirisAI 4.49).
+///   From 0.22.0 toothbrushing, for the year's electric toothbrush goal.
 ///   It only reads; it never writes to Health.
 /// - When: on opening the app, and in the background when Health has something new (no more than every 15 minutes).
 /// - What it sends: whole days an hour at a time (`HealthSyncWindow`), so a day sent again replaces itself.
@@ -91,17 +92,19 @@ final class HealthSync: ObservableObject {
         types.insert(HKCategoryType(.sleepAnalysis))
         types.insert(HKCategoryType(.appleStandHour))
         types.insert(HKCategoryType(.mindfulSession))
+        types.insert(HKCategoryType(.toothbrushingEvent))
         types.insert(HKObjectType.workoutType())
         types.insert(HKObjectType.activitySummaryType())
         if #available(iOS 18.0, *) { types.insert(HKObjectType.stateOfMindType()) }
         return types
     }
 
-    /// What wakes the app in the background: a new day's activity, a night's sleep, a workout, the morning's HRV.
+    /// What wakes the app in the background: a new day's activity, a night's sleep, a workout, the morning's HRV,
+    /// a brush of the teeth (0.22.0), so the night's is in before morning.
     private static var watched: [HKSampleType] {
         [HKQuantityType(.stepCount), HKQuantityType(.activeEnergyBurned), HKCategoryType(.sleepAnalysis),
          HKObjectType.workoutType(), HKQuantityType(.heartRateVariabilitySDNN), HKQuantityType(.restingHeartRate),
-         HKQuantityType(.bodyMass)]
+         HKQuantityType(.bodyMass), HKCategoryType(.toothbrushingEvent)]
     }
 
     // MARK: Connecting
@@ -216,7 +219,8 @@ final class HealthSync: ObservableObject {
             export.metrics.append(.init(name: quantity.name, units: quantity.units, readings: readings))
         }
         export.metrics.append(.init(name: "apple_stand_hour", units: "count", readings: try await standHours(in: window)))
-        export.metrics.append(.init(name: "mindful_minutes", units: "min", readings: try await mindfulMinutes(in: window)))
+        export.metrics.append(.init(name: "mindful_minutes", units: "min", readings: try await minutesByHour(.mindfulSession, in: window)))
+        export.metrics.append(.init(name: "toothbrushing", units: "min", readings: try await minutesByHour(.toothbrushingEvent, in: window)))
         export.sleep = try await sleep(in: window)
         // 0.9.0: the night's HRV from the readings taken asleep, for SirisAI's readiness (SirisAI 4.44).
         let firstDay = calendar.startOfDay(for: window.start)
@@ -292,14 +296,10 @@ final class HealthSync: ObservableObject {
         return hours.sorted().map { .qty($0, 1) }
     }
 
-    /// Mindful minutes (Mindfulness on the Watch, breathing apps), added up for each hour they started in.
-    private func mindfulMinutes(in window: DateInterval) async throws -> [HealthExport.Reading] {
-        var byHour: [Date: Double] = [:]
-        for s in try await categorySamples(.mindfulSession, in: window) {
-            guard let hour = calendar.dateInterval(of: .hour, for: s.startDate)?.start else { continue }
-            byHour[hour, default: 0] += s.endDate.timeIntervalSince(s.startDate) / 60
-        }
-        return byHour.keys.sorted().map { .qty($0, byHour[$0]!) }
+    /// Minutes of something with a start and an end, added up for each hour it started in: mindful minutes (Mindfulness
+    /// on the Watch, breathing apps), and toothbrushing (an electric toothbrush's app).
+    private func minutesByHour(_ id: HKCategoryTypeIdentifier, in window: DateInterval) async throws -> [HealthExport.Reading] {
+        HealthExport.minutesByHour(try await categorySamples(id, in: window).map { ($0.startDate, $0.endDate) }, calendar: calendar)
     }
 
     /// Every HRV reading, with its time, from the same wider window as sleep (a night starts the evening before).

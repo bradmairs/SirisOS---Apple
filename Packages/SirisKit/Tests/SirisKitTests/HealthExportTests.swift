@@ -47,6 +47,12 @@ final class HealthExportTests: XCTestCase {
         XCTAssertEqual(export.count, 5)
     }
 
+    func testMinutesGoOnTheHourTheyStartedIn() {
+        let readings = HealthExport.minutesByHour([(at(6, 22, 58), at(6, 23, 0)), (at(6, 22, 10), at(6, 22, 11)), (at(7, 0, 20), at(7, 0, 20))],
+                                                  calendar: calendar)
+        XCTAssertEqual(readings, [.qty(at(6, 22), 3), .qty(at(7, 0), 0.1)])
+    }
+
     func testStateOfMindGoesAsHealthAutoExportsStateOfMind() throws {
         let export = HealthExport(moods: [.init(start: at(6, 20, 15), valence: -0.4321), .init(start: at(6, 21), valence: 1.5)])
         XCTAssertFalse(export.isEmpty)
