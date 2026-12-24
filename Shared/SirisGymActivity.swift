@@ -29,7 +29,7 @@ enum GymActivityActions {
 /// "Done": tick the set shown, at its weight and reps, and start the rest.
 struct LogGymSetIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Log the set"
-    static var description = IntentDescription("Ticks the SirisGym set shown on the Lock Screen.")
+    static var description = IntentDescription("Ticks the SETSTRA set shown on the Lock Screen.")
     static var isDiscoverable = false
 
     init() {}

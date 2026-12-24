@@ -167,7 +167,7 @@ struct GymLockScreen: View {
                 Text("\(state.done)/\(state.total) sets").font(.caption).foregroundStyle(.secondary)
             }
             if state.allDone {
-                Text("Every set's done. Finish in SirisGym.").font(.headline)
+                Text("Every set's done. Finish in SETSTRA.").font(.headline)
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {

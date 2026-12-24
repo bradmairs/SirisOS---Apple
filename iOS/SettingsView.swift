@@ -127,7 +127,7 @@ struct LockSection: View {
 struct WorkoutFocusSection: View {
     var body: some View {
         Section {
-            Text("On your iPhone: Settings → Focus → Fitness (add it with + if it isn't there) → Set a Schedule → Workout, then turn on When a Workout Starts. A SirisGym workout is a real Watch workout, so starting one on either device should turn the Fitness Focus on until it ends (on the Watch too, with Share Across Devices on).")
+            Text("On your iPhone: Settings → Focus → Fitness (add it with + if it isn't there) → Set a Schedule → Workout, then turn on When a Workout Starts. A SETSTRA workout is a real Watch workout, so starting one on either device should turn the Fitness Focus on until it ends (on the Watch too, with Share Across Devices on).")
                 .font(.footnote)
             if let url = URL(string: UIApplication.openSettingsURLString) {
                 Link("Open Settings", destination: url)

@@ -20,8 +20,8 @@ struct SendHealthIntent: AppIntent {
 }
 
 struct OpenGymIntent: AppIntent {
-    static let title: LocalizedStringResource = "Open SirisGym"
-    static let description = IntentDescription("Opens SirisGym and the app's settings.")
+    static let title: LocalizedStringResource = "Open SETSTRA"
+    static let description = IntentDescription("Opens SETSTRA and the app's settings.")
     static let openAppWhenRun = true
 
     @MainActor
@@ -160,8 +160,8 @@ struct SirisOSShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: SendHealthIntent(), phrases: ["Send my health to \(.applicationName)", "Sync \(.applicationName) health"],
                     shortTitle: "Send Health", systemImageName: "heart.text.square")
-        AppShortcut(intent: OpenGymIntent(), phrases: ["Open SirisGym in \(.applicationName)", "Start the gym in \(.applicationName)"],
-                    shortTitle: "SirisGym", systemImageName: "dumbbell")
+        AppShortcut(intent: OpenGymIntent(), phrases: ["Open SETSTRA in \(.applicationName)", "Open SirisGym in \(.applicationName)", "Start the gym in \(.applicationName)"],
+                    shortTitle: "SETSTRA", systemImageName: "dumbbell")
         AppShortcut(intent: LogWorkTripIntent(), phrases: ["Log a work trip in \(.applicationName)", "Log a trip in \(.applicationName)"],
                     shortTitle: "Work Trip", systemImageName: "car")
         AppShortcut(intent: CarReceiptIntent(), phrases: ["Add a car receipt to \(.applicationName)", "Scan a fuel docket in \(.applicationName)"],

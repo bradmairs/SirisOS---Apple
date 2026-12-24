@@ -425,7 +425,7 @@ struct GymWidget: Widget {
                 }
             }
         }
-        .configurationDisplayName("SirisGym")
+        .configurationDisplayName("SETSTRA")
         .description("The next workout and this week's training.")
         .supportedFamilies([.systemSmall, .accessoryRectangular])
     }
@@ -437,7 +437,7 @@ struct GymSmall: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Eyebrow(text: "SirisGym", stale: stale)
+            Eyebrow(text: "SETSTRA", stale: stale)
             Spacer(minLength: 2)
             if glance.gym?.trainedToday == true {
                 Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(Siris.mint)
@@ -488,7 +488,7 @@ struct GymWeekLockScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text("SirisGym").font(.caption2.weight(.semibold))
+            Text("SETSTRA").font(.caption2.weight(.semibold))
             Text(glance.gym?.trainedToday == true ? "Trained today" : glance.gym?.next ?? "No routine")
                 .font(.headline).lineLimit(1).widgetAccentable()
             if let week = glance.gymWeek { Text(week.line).font(.caption).lineLimit(1) }

@@ -37,7 +37,7 @@ final class GymLiveActivity {
         }
         end()
         guard !started.contains(id), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let title = doc.session?["title"]?.string ?? "SirisGym"
+        let title = doc.session?["title"]?.string ?? "SETSTRA"
         do {
             _ = try Activity.request(attributes: SirisGymAttributes(title: title, workoutID: id),
                                      content: Self.content(state), pushType: nil)
