@@ -48,7 +48,7 @@ struct SirisOSApp: App {
     }
 }
 
-/// Home Screen quick actions (long-press the app icon): "SirisGym and settings" opens the app's own screens.
+/// Home Screen quick actions (long-press the app icon): "SETSTRA and settings" opens the app's own screens.
 enum QuickAction {
     static let native = "com.bradmairs.sirisos.native"
     static let trip = "com.bradmairs.sirisos.trip"  // 0.13.0: the car logbook
@@ -67,7 +67,7 @@ enum QuickAction {
                                       icon: UIApplicationShortcutIcon(systemImageName: "car"), userInfo: nil),
             UIApplicationShortcutItem(type: receipt, localizedTitle: "Car receipt", localizedSubtitle: "SirisAI reads it",
                                       icon: UIApplicationShortcutIcon(systemImageName: "doc.text.viewfinder"), userInfo: nil),
-            UIApplicationShortcutItem(type: native, localizedTitle: "SirisGym and settings", localizedSubtitle: "The app's own screens",
+            UIApplicationShortcutItem(type: native, localizedTitle: "SETSTRA and settings", localizedSubtitle: "The app's own screens",
                                       icon: UIApplicationShortcutIcon(systemImageName: "gearshape"), userInfo: nil),
         ]
     }
@@ -321,7 +321,7 @@ final class AppModel: ObservableObject {
         // 0.5.0: saved as the workout SirisOS has in progress, with the Watch's sets ticked. With no signal (or an
         // older SirisOS) it waits in the outbox as the Watch's own copy, as before.
         if await gymSync.save(session) {
-            notice = "Workout saved to SirisGym."
+            notice = "Workout saved to SETSTRA."
             return
         }
         await outbox.add(session)
@@ -336,7 +336,7 @@ final class AppModel: ObservableObject {
             _ = try await api.saveGymSession(session)
         }
         waiting = await outbox.pending.count
-        if sent > 0 { notice = sent == 1 ? "Workout saved to SirisGym." : "\(sent) workouts saved to SirisGym." }
+        if sent > 0 { notice = sent == 1 ? "Workout saved to SETSTRA." : "\(sent) workouts saved to SETSTRA." }
     }
 }
 
@@ -449,7 +449,7 @@ struct SirisOSScreen: View {
                     Text("\(why)\n\nAway from home, connect your VPN first.")
                 } actions: {
                     Button("Try again") { Task { await web.load() } }.buttonStyle(SirisButtonStyle()).frame(maxWidth: 260)
-                    Button("SirisGym and settings", action: showNative)
+                    Button("SETSTRA and settings", action: showNative)
                 }
                 .background(Color.black)
                 .environment(\.colorScheme, .dark)
@@ -469,7 +469,7 @@ struct NativeScreens: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack { GymView() }
-                .tabItem { Label("SirisGym", systemImage: "dumbbell") }
+                .tabItem { Label("SETSTRA", systemImage: "dumbbell") }
                 .tag(Tab.gym)
             NavigationStack { SettingsView() }
                 .tabItem { Label("Settings", systemImage: "gearshape") }

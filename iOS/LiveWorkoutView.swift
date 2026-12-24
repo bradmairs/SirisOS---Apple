@@ -27,7 +27,7 @@ struct LiveWorkoutView: View {
                             })
                         } else {
                             ContentUnavailableView("No workout on the Watch", systemImage: "applewatch",
-                                                   description: Text("Start one in SirisGym on your Watch and it shows here live."))
+                                                   description: Text("Start one in SETSTRA on your Watch and it shows here live."))
                         }
                     }
                     .padding(16)
@@ -39,7 +39,7 @@ struct LiveWorkoutView: View {
                         .accessibilityLabel("Minimise")
                 }
                 ToolbarItem(placement: .principal) {
-                    Label("SirisGym live", systemImage: "applewatch.radiowaves.left.and.right")
+                    Label("SETSTRA live", systemImage: "applewatch.radiowaves.left.and.right")
                         .font(.subheadline.weight(.semibold))
                         .labelStyle(.titleAndIcon)
                 }
@@ -59,7 +59,7 @@ private struct LiveContent: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 5)) { context in
             if feed.isQuiet(now: context.date) {
-                Label("Waiting for the Watch… Keep SirisGym open on it, and the iPhone nearby.", systemImage: "antenna.radiowaves.left.and.right.slash")
+                Label("Waiting for the Watch… Keep SETSTRA open on it, and the iPhone nearby.", systemImage: "antenna.radiowaves.left.and.right.slash")
                     .font(.footnote)
                     .foregroundStyle(Siris.warning)
                     .glassCard(radius: 18, padding: 12)
@@ -297,9 +297,9 @@ private struct EndedCard: View {
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            Text("Saved to SirisGym through your iPhone.").font(.footnote).foregroundStyle(Siris.ink3)
+            Text("Saved to SETSTRA through your iPhone.").font(.footnote).foregroundStyle(Siris.ink3)
             HStack {
-                Button("Open in SirisGym", action: openInGym).buttonStyle(SirisButtonStyle())
+                Button("Open in SETSTRA", action: openInGym).buttonStyle(SirisButtonStyle())
                 Button("Close", action: close).buttonStyle(SirisButtonStyle(tint: Siris.mint))
             }
         }

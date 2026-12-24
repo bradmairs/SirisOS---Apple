@@ -43,7 +43,7 @@ struct GlanceEntry: TimelineEntry {
         agenda: [
             .init(title: "Design review", start: ISO8601DateFormatter().string(from: Date().addingTimeInterval(5400)), location: "Room 2"),
             .init(title: "Site visit", start: ISO8601DateFormatter().string(from: Date().addingTimeInterval(12600))),
-            .init(title: "SirisGym: Push", start: ISO8601DateFormatter().string(from: Date().addingTimeInterval(25200))),
+            .init(title: "SETSTRA: Push", start: ISO8601DateFormatter().string(from: Date().addingTimeInterval(25200))),
         ],
         habitList: [.init(name: "Meditate", done: true, streak: 12), .init(name: "Stretch", done: true, streak: 4),
                     .init(name: "Read", done: false), .init(name: "No phone in bed", done: false, streak: 2)],

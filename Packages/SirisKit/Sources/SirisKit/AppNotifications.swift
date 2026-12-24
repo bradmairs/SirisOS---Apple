@@ -82,7 +82,7 @@ public enum NotificationTopic: String, CaseIterable, Sendable {
         switch self {
         case .inbox: return "Inbox: urgent and needs a look"
         case .brief: return "Daily brief"
-        case .gym: return "SirisGym"
+        case .gym: return "SETSTRA"
         case .home: return "Home jobs, network and power"
         case .nudges: return "Nudges and wind-down"
         case .career: return "Career goals and CPD"

@@ -25,7 +25,7 @@ struct GymView: View {
                     if let notice = model.notice { Note(text: notice, symbol: "checkmark.circle", color: Siris.mint) }
                     if let live = model.live.workout { liveCard(live) }
                     if let plan { planCard(plan) } else if overview != nil {
-                        Note(text: "No active routine. Choose one in SirisGym in SirisOS.", symbol: "list.bullet.rectangle", color: Siris.ink2)
+                        Note(text: "No active routine. Choose one in SETSTRA in SirisOS.", symbol: "list.bullet.rectangle", color: Siris.ink2)
                     } else if loading {
                         ProgressView().tint(Siris.accent).frame(maxWidth: .infinity).padding(30)
                     }
@@ -46,7 +46,7 @@ struct GymView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("FITNESS").font(.caption.weight(.semibold)).foregroundStyle(Siris.accent)
-                Text("SirisGym").font(.system(.largeTitle, design: .rounded).weight(.bold)).foregroundStyle(Siris.ink)
+                Text("SETSTRA").font(.system(.largeTitle, design: .rounded).weight(.bold)).foregroundStyle(Siris.ink)
             }
             Spacer()
             if let streak = overview?.streak_weeks, streak > 0 {
@@ -100,7 +100,7 @@ struct GymView: View {
                 }
                 if i < plan.exercises.count - 1 { Divider().overlay(Siris.hairline) }
             }
-            Label("Sent to your Watch. Open SirisGym there and tap Start: it shows here live.", systemImage: "applewatch")
+            Label("Sent to your Watch. Open SETSTRA there and tap Start: it shows here live.", systemImage: "applewatch")
                 .font(.footnote).foregroundStyle(Siris.ink3)
         }
         .glassCard()

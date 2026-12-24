@@ -1,6 +1,6 @@
 # SirisOS for iPhone and Apple Watch
 
-The native SirisOS apps: an iPhone app and **SirisGym** on the Apple Watch. They talk to the
+The native SirisOS apps: an iPhone app and **SETSTRA** (SirisGym in the code) on the Apple Watch. They talk to the
 SirisOS server you already run (`bradmairs/SirisOS`). They're built for Brad first, on his iPhone and Watch through TestFlight. Selling them comes later, if
 all goes well (see [docs/roadmap.md](docs/roadmap.md)).
 

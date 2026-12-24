@@ -54,7 +54,7 @@ struct StartView: View {
                 }
             }
         }
-        .navigationTitle("SirisGym")
+        .navigationTitle("SETSTRA")
         .containerBackground(Siris.glow(), for: .navigation)
     }
 }
@@ -80,7 +80,7 @@ struct FinishedView: View {
                 if canRate { rate }
                 if saved == true { Text("Effort \(rating), \(EffortScale.word(rating)), saved to Fitness.").font(.caption2).foregroundStyle(Siris.mint) }
                 if saved == false { Text("Couldn't save the effort (it needs watchOS 11).").font(.caption2).foregroundStyle(Siris.warning) }
-                Text(session.entries.isEmpty ? "No sets were ticked, so nothing was saved." : "Sent to your iPhone, which saves it to SirisGym.")
+                Text(session.entries.isEmpty ? "No sets were ticked, so nothing was saved." : "Sent to your iPhone, which saves it to SETSTRA.")
                     .font(.caption2).foregroundStyle(Siris.ink3).multilineTextAlignment(.center)
                 Button("Done") {
                     model.health.forgetLastWorkout()
