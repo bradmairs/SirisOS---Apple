@@ -174,7 +174,8 @@ struct RestView: View {
                         Circle().stroke(Siris.mint.opacity(0.18), lineWidth: 6)
                         Circle()
                             .trim(from: 0, to: total > 0 ? left / total : 0)
-                            .stroke(Siris.mint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .stroke(LinearGradient(colors: [Siris.mintDeep, Siris.mint, Siris.mintLight], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                    style: StrokeStyle(lineWidth: 6, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                             .animation(.linear(duration: 1), value: left)
                     }
