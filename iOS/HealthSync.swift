@@ -185,7 +185,7 @@ final class HealthSync: ObservableObject {
             lastSynced = now
             lastResult = "Sent \(export.count) readings: SirisOS saved \(result.summary)."
             defaults.set(now, forKey: "health.lastSynced")
-            try? await backfill(now: now)  // a failed month is tried again next sync
+            if HealthBackfill.serverIsReady(result) { try? await backfill(now: now) }  // a failed month is tried again next sync
         } catch is CancellationError {
             return
         } catch HKError.errorDatabaseInaccessible {
@@ -196,7 +196,8 @@ final class HealthSync: ObservableObject {
         defaults.set(lastResult, forKey: "health.lastResult")
     }
 
-    /// 0.19.1: the last 120 days sent again, a month each sync, so SirisAI works out past sleep and readiness again.
+    /// The last 120 days sent again, once for each `HealthBackfill.round`, a month each sync, so SirisAI works out past
+    /// nights by its newest rules (0.19.1: sleep and readiness; 0.24.0: wake-ups, once the server keeps them).
     private func backfill(now: Date) async throws {
         let key = "health.backfill.\(HealthBackfill.round)"
         let from = defaults.object(forKey: key) as? Date
