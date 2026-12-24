@@ -113,6 +113,11 @@ final class HealthExportTests: XCTestCase {
         let result = try await api.importHealth(HealthExport(metrics: [.init(name: "step_count", units: "count", readings: [.qty(at(6, 9), 912)])]),
                                                 timeZone: sydney)
         XCTAssertEqual(result.summary, "2 days (2026-12-05 to 2026-12-06)")
+        XCTAssertFalse(HealthBackfill.serverIsReady(result), "nothing about wake-ups in the reply")
+        server.on("/api/v1/health/import/app", (200, #"{"ok":true,"days":{"2026-12-06":{"sleep_hours":7.1,"sleep_wakeups":2.0,"sleep_awake_longest_h":0.25}}}"#))
+        let newer = try await api.importHealth(HealthExport(metrics: [.init(name: "step_count", units: "count", readings: [.qty(at(6, 9), 912)])]),
+                                               timeZone: sydney)
+        XCTAssertTrue(HealthBackfill.serverIsReady(newer))
         let sent = server.seen.last!
         XCTAssertEqual(sent.url?.path, "/api/v1/health/import/app")
         XCTAssertEqual(sent.value(forHTTPHeaderField: "Authorization"), "Bearer t1")
