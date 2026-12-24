@@ -207,8 +207,15 @@ public enum HealthSyncWindow {
 /// at a time (never more than `HealthSyncWindow.mostDays` in one go), down to `days` back.
 public enum HealthBackfill {
     public static let days = 120
-    /// Bump to send the history again after a change to what's sent.
-    public static let round = 1
+    /// Bump to send the history again after a change to what's sent, or to what SirisAI keeps of it.
+    /// 2 (0.24.0): how many times you woke in the night, for last night's tags.
+    public static let round = 2
+
+    /// Whether the server keeps what this round is for, told by its answer to the usual sync. An older one would take the
+    /// history and drop the wake-ups, and it's only sent once, so it waits until the server is updated.
+    public static func serverIsReady(_ result: HealthImportResult) -> Bool {
+        (result.days ?? [:]).values.contains { $0["sleep_wakeups"] != nil }
+    }
 
     /// The next whole days to send, ending where the last one started (today's start for the first), or nil when it's
     /// all been sent.

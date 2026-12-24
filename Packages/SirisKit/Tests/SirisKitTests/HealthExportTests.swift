@@ -96,6 +96,13 @@ final class HealthExportTests: XCTestCase {
         XCTAssertEqual(zip(windows, windows.dropFirst()).filter { $0.start != $1.end }.count, 0, "no gaps")
     }
 
+    func testTheHistoryWaitsForAServerThatKeepsWakeUps() {
+        func result(_ days: [String: [String: Double]]?) -> HealthImportResult { .init(ok: true, days: days, ignored: nil) }
+        XCTAssertFalse(HealthBackfill.serverIsReady(result(nil)))
+        XCTAssertFalse(HealthBackfill.serverIsReady(result(["2026-12-05": ["sleep_hours": 7.2, "sleep_awake_h": 0.4]])), "an older SirisAI")
+        XCTAssertTrue(HealthBackfill.serverIsReady(result(["2026-12-05": ["steps": 900], "2026-12-06": ["sleep_wakeups": 0]])), "slept through counts")
+    }
+
     func testSendsWithTheDeviceSession() async throws {
         let server = FakeServer()
         server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600,"username":"brad"}"#))

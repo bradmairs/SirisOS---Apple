@@ -185,7 +185,7 @@ final class HealthSync: ObservableObject {
             lastSynced = now
             lastResult = "Sent \(export.count) readings: SirisOS saved \(result.summary)."
             defaults.set(now, forKey: "health.lastSynced")
-            try? await backfill(now: now)  // a failed month is tried again next sync
+            if HealthBackfill.serverIsReady(result) { try? await backfill(now: now) }  // a failed month is tried again next sync
         } catch is CancellationError {
             return
         } catch HKError.errorDatabaseInaccessible {
