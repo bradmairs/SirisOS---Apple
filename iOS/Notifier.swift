@@ -40,7 +40,8 @@ final class Notifier: NSObject, ObservableObject {
     private let api = APIClient(store: KeychainCredentialStore())
     private let defaults = UserDefaults.standard
     private var collecting = false
-    private var categories = Set<String>()
+    /// Every set of buttons iOS knows, by name.
+    private var buttons: [String: [AppNotification.Action]] = [:]
 
     private var lastSeq: Int {
         get { defaults.integer(forKey: "notify.seq") }
@@ -62,6 +63,7 @@ final class Notifier: NSObject, ObservableObject {
                                                            apns: pushToken, apnsEnv: Self.pushEnvironment)
         instant = settings.instant ?? false
         defaults.set(instant, forKey: "notify.instant")
+        learn(settings.categories ?? [])  // 0.27.0: so each has its buttons the first time it comes
         return settings
     }
 
@@ -178,7 +180,7 @@ final class Notifier: NSObject, ObservableObject {
             let active = UIApplication.shared.applicationState == .active
             for item in batch.items {
                 if item.pushed == true {  // 0.12.0: Apple already showed it; just learn its buttons
-                    if let category = item.category, let actions = item.actions { registerCategory(category, actions) }
+                    if let category = item.category, let actions = item.actions { learn([NotificationButtons(id: category, actions: actions)]) }
                     continue
                 }
                 await show(item, quietly: active)
@@ -200,13 +202,14 @@ final class Notifier: NSObject, ObservableObject {
         content.title = item.title
         content.body = item.body ?? ""
         content.sound = quietly ? nil : .default
-        content.threadIdentifier = item.tag ?? item.key ?? "sirisos"
-        content.interruptionLevel = item.urgency == "high" ? .timeSensitive : item.urgency == "very-low" ? .passive : .active
+        content.threadIdentifier = item.topic ?? item.tag ?? item.key ?? "sirisos"
+        content.interruptionLevel = item.urgency == "high" || item.timely == true ? .timeSensitive : item.urgency == "very-low" ? .passive : .active
         var info: [String: Any] = ["url": item.url ?? "/"]
         if let token = item.token { info["token"] = token }
+        if let key = item.key { info["key"] = key }
         content.userInfo = info
         if let category = item.category, let actions = item.actions {
-            registerCategory(category, actions)
+            learn([NotificationButtons(id: category, actions: actions)])
             content.categoryIdentifier = category
         }
         // The same key replaces the one before (a newer "app is down" for the same app), as the tag does on the web.
@@ -214,44 +217,38 @@ final class Notifier: NSObject, ObservableObject {
         try? await UNUserNotificationCenter.current().add(request)
     }
 
-    private func registerCategory(_ id: String, _ actions: [AppNotification.Action]) {
-        guard !categories.contains(id) else { return }
-        categories.insert(id)
-        // 0.12.0: kept, so a notification straight from Apple has its buttons after the app restarts.
-        var saved = defaults.dictionary(forKey: "notify.categories") as? [String: [[String]]] ?? [:]
-        saved[id] = actions.map { [$0.action, $0.title] }
-        defaults.set(saved, forKey: "notify.categories")
-        install(id, actions)
+    /// 0.27.0: tell iOS about sets of buttons it doesn't know yet, all at once, and keep them, so a notification straight
+    /// from Apple has its buttons after the app restarts.
+    private func learn(_ sets: [NotificationButtons]) {
+        let new = sets.filter { buttons[$0.id] != $0.actions }
+        guard !new.isEmpty else { return }
+        for set in new { buttons[set.id] = set.actions }
+        let all = buttons.map { NotificationButtons(id: $0.key, actions: $0.value) }
+        defaults.set(try? JSONEncoder().encode(all), forKey: "notify.buttons")
+        UNUserNotificationCenter.current().setNotificationCategories(Set(all.map(Self.category)))
     }
 
     private func restoreCategories() {
-        var saved = defaults.dictionary(forKey: "notify.categories") as? [String: [[String]]] ?? [:]
-        for actions in AppNotification.known {  // 0.21.0
-            saved[AppNotification.category(actions)] = actions.map { [$0.action, $0.title] }
+        var sets = AppNotification.known.map { NotificationButtons(id: AppNotification.category($0), actions: $0) }  // 0.21.0
+        if let data = defaults.data(forKey: "notify.buttons"), let saved = try? JSONDecoder().decode([NotificationButtons].self, from: data) {
+            sets += saved
         }
-        let restored = saved.filter { !categories.contains($0.key) }.map { id, pairs in
-            Self.category(id, pairs.compactMap { $0.count == 2 ? AppNotification.Action(action: $0[0], title: $0[1]) : nil })
+        for (id, pairs) in defaults.dictionary(forKey: "notify.categories") as? [String: [[String]]] ?? [:] {  // before 0.27.0
+            sets.append(NotificationButtons(id: id, actions: pairs.filter { $0.count == 2 }.map { AppNotification.Action(action: $0[0], title: $0[1]) }))
         }
-        guard !restored.isEmpty else { return }
-        categories.formUnion(restored.map(\.identifier))
-        UNUserNotificationCenter.current().getNotificationCategories { existing in
-            let ids = Set(restored.map(\.identifier))
-            UNUserNotificationCenter.current().setNotificationCategories(existing.filter { !ids.contains($0.identifier) }.union(restored))
-        }
+        defaults.removeObject(forKey: "notify.categories")
+        learn(sets)
     }
 
-    private static func category(_ id: String, _ actions: [AppNotification.Action]) -> UNNotificationCategory {
-        let buttons = actions.map { a in
-            UNNotificationAction(identifier: a.action, title: a.title, options: a.action == "dismiss" ? [.destructive] : [])
+    private static func category(_ set: NotificationButtons) -> UNNotificationCategory {
+        let actions = set.actions.map { a -> UNNotificationAction in
+            if let input = a.input {  // unlocked first: what's typed can go to SirisAI
+                return UNTextInputNotificationAction(identifier: a.action, title: a.title, options: [.authenticationRequired],
+                                                     textInputButtonTitle: input.button, textInputPlaceholder: input.placeholder)
+            }
+            return UNNotificationAction(identifier: a.action, title: a.title, options: a.action == "dismiss" ? [.destructive] : [])
         }
-        return UNNotificationCategory(identifier: id, actions: buttons, intentIdentifiers: [])
-    }
-
-    private func install(_ id: String, _ actions: [AppNotification.Action]) {
-        let category = Self.category(id, actions)
-        UNUserNotificationCenter.current().getNotificationCategories { existing in
-            UNUserNotificationCenter.current().setNotificationCategories(existing.filter { $0.identifier != id }.union([category]))
-        }
+        return UNNotificationCategory(identifier: set.id, actions: actions, intentIdentifiers: [])
     }
 
     // MARK: In the background
@@ -283,16 +280,43 @@ extension Notifier: UNUserNotificationCenterDelegate {
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let info = response.notification.request.content.userInfo
+        let content = response.notification.request.content
+        let info = content.userInfo
         let url = info["url"] as? String ?? "/"
         let token = info["token"] as? String
         let action = response.actionIdentifier
+        guard action != UNNotificationDismissActionIdentifier else { return }
         await MainActor.run {
             if action == UNNotificationDefaultActionIdentifier {
                 NotificationCenter.default.post(name: Notifier.open, object: url)
             }
         }
-        guard let token, action != UNNotificationDefaultActionIdentifier, action != UNNotificationDismissActionIdentifier else { return }
-        _ = try? await APIClient(store: KeychainCredentialStore()).pressNotificationAction(token: token, action: action)
+        let api = APIClient(store: KeychainCredentialStore())
+        if let token, action != UNNotificationDefaultActionIdentifier {
+            let text = (response as? UNTextInputNotificationResponse)?.userText
+            do {
+                let said = try await api.pressNotificationAction(token: token, action: action, text: text)
+                // Typed: say what was saved. A reply's answer comes from SirisOS by itself.
+                if text != nil, action != "reply", let said { await Self.say(said, about: content, again: false) }
+            } catch {  // 0.27.0: it used to fail without a word. It comes back with its buttons, to try again.
+                await Self.say(error.localizedDescription, about: content, again: true)
+            }
+        }
+        if let key = info["key"] as? String { await api.openedNotification(key: key) }
+    }
+
+    /// A line back about a notification you answered. `again`: with its buttons.
+    private nonisolated static func say(_ text: String, about original: UNNotificationContent, again: Bool) async {
+        let content = UNMutableNotificationContent()
+        content.title = original.title
+        content.body = text
+        content.threadIdentifier = original.threadIdentifier
+        content.userInfo = ["url": original.userInfo["url"] as? String ?? "/"]
+        if again {
+            content.userInfo = original.userInfo
+            content.categoryIdentifier = original.categoryIdentifier
+            content.sound = .default
+        }
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 }

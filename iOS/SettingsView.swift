@@ -106,7 +106,7 @@ struct NotificationsSection: View {
         } header: {
             Text("Notifications")
         } footer: {
-            Text("With Apple's push key on your SirisOS server (add it in Inbox → Notifications) they arrive at once. Without it, the app collects them when you open it and in the background (iOS picks when, usually within the hour). Inbox ones have Done, Snooze and the rest as buttons. SirisOS's quiet hours, roundups and daily cap apply.")
+            Text("With Apple's push key on your SirisOS server (add it in Inbox → Notifications) they arrive at once. Without it, the app collects them when you open it and in the background (iOS picks when, usually within the hour). Hold one for its buttons, or to type an answer. Choose how each kind arrives in Inbox → Notifications → Every notification. SirisOS's quiet hours, roundups and daily cap apply.")
         }
     }
 }
