@@ -229,6 +229,56 @@ public enum HealthBackfill {
     }
 }
 
+/// 0.26.0: every night from before the days `HealthBackfill` sends, back to the first one Apple Health has, once, so the
+/// sleep history goes as far back as the Watch recorded. Only the night and what bears on it goes: old workouts stay
+/// where they are (sending those would fill SirisTrail with years of old walks).
+public enum OldNights {
+    /// Months in one sync: each is small, and years of them shouldn't take weeks to go.
+    public static let perSync = 3
+    /// By Health Auto Export's names: what SirisAI weighs a night by, and what it learns sleep from.
+    public static let metrics: Set<String> = [
+        "resting_heart_rate", "heart_rate_variability_sdnn", "respiratory_rate", "oxygen_saturation",
+        "apple_sleeping_wrist_temperature", "sleeping_breathing_disturbances", "step_count", "active_energy",
+        "apple_exercise_time", "time_in_daylight", "dietary_caffeine", "number_of_alcoholic_beverages",
+    ]
+
+    /// The next whole days to send, going back from today, or nil when the first night's been sent. It starts from today,
+    /// not where the backfill stopped, so a night that `HealthExport.nights` used to get wrong is put right.
+    public static func next(sentFrom: Date?, firstNight: Date, now: Date, calendar: Calendar = .current) -> DateInterval? {
+        let end = calendar.startOfDay(for: sentFrom ?? now)
+        let oldest = calendar.startOfDay(for: firstNight)
+        guard end > oldest else { return nil }
+        let start = Swift.max(oldest, calendar.date(byAdding: .day, value: -HealthSyncWindow.mostDays, to: end)!)
+        return DateInterval(start: start, end: end)
+    }
+}
+
+extension HealthExport {
+    /// Sleep is read from some hours either side of the days being sent, so no night is cut short. 0.26.0: only the sleeps
+    /// that ended in those days are kept. Before, an afternoon nap the day before was sent on its own, and SirisAI took it
+    /// for all of that day's sleep; and where the history was split into months, a night running over midnight was sent
+    /// again as only its first hours.
+    ///
+    /// Pieces less than `gap` apart are one sleep, as SirisAI counts them. No `until` is up to now.
+    public static func nights(_ segments: [SleepSegment], from start: Date, until: Date? = nil, gap: TimeInterval = 2 * 3600) -> [SleepSegment] {
+        var out: [SleepSegment] = []
+        var sleep: [SleepSegment] = []
+        var end = Date.distantPast
+        func keep() {
+            if !sleep.isEmpty, end > start, end <= (until ?? .distantFuture) { out += sleep }
+            sleep = []
+            end = .distantPast
+        }
+        for s in segments.sorted(by: { $0.start < $1.start }) {
+            if !sleep.isEmpty, s.start > end.addingTimeInterval(gap) { keep() }
+            sleep.append(s)
+            end = Swift.max(end, s.end)
+        }
+        keep()
+        return out
+    }
+}
+
 /// What SirisOS said about a Health import.
 public struct HealthImportResult: Decodable, Equatable, Sendable {
     public let ok: Bool

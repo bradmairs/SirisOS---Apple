@@ -30,6 +30,7 @@ struct SettingsView: View {
             NotificationsSection()
             LockSection()
             WidgetsSection()
+            ShakeSection()
             WorkoutFocusSection()
             Section {
                 Button("Unpair this iPhone", role: .destructive) { confirming = true }
