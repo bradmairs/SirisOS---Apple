@@ -37,6 +37,7 @@
 - [x] SirisOS's tabs in Apple's own Liquid Glass tab bar on iOS 26, as in SETSTRA (0.17.0, redone in 0.17.1 as a real `TabView`; SirisOS 12.47)
 - [x] Home Screen and Lock Screen widgets, Today and Goals, replacing the Scriptable widget (0.18.0, SirisOS 12.49)
 - [x] More widgets with charts: Agenda, Sleep, Activity, Habits and SirisGym (0.19.0, SirisOS 12.50)
+- [x] Six more widgets, some answered in place: Tasks, How rested, Energy, Plants, Bin night and Quick actions (0.25.0, SirisOS 12.87)
 - [x] Notifications asked for once, a "Send a test" button, and the push token sent at every launch (0.20.0, SirisOS 12.55)
 - [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief

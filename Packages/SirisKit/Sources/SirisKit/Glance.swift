@@ -214,15 +214,25 @@ public struct Glance: Codable, Equatable, Sendable {
     public var habitList: [HabitItem]?
     public var gymWeek: GymWeek?
     public var sleepGoal: Double?
+    /// 0.25.0: what the Tasks, Energy, Plants and Bin night widgets show (`GlanceMore.swift`).
+    public var taskList: [TaskRow]?
+    public var energy: Energy?
+    public var plants: Plants?
+    public var bins: Bins?
 
     enum CodingKeys: String, CodingKey {
-        case at, tasks, event, readiness, gym, habits, renewal, goals, days, agenda
-        case habitList = "habit_list", gymWeek = "gym_week", sleepGoal = "sleep_goal"
+        case at, tasks, event, readiness, gym, habits, renewal, goals, days, agenda, energy, plants, bins
+        case habitList = "habit_list", gymWeek = "gym_week", sleepGoal = "sleep_goal", taskList = "task_list"
     }
 
     public init(at: String? = nil, tasks: Tasks? = nil, event: Event? = nil, readiness: Readiness? = nil, gym: Gym? = nil,
                 habits: Habits? = nil, renewal: Renewal? = nil, goals: [Goal]? = nil, days: [Day]? = nil,
-                agenda: [AgendaItem]? = nil, habitList: [HabitItem]? = nil, gymWeek: GymWeek? = nil, sleepGoal: Double? = nil) {
+                agenda: [AgendaItem]? = nil, habitList: [HabitItem]? = nil, gymWeek: GymWeek? = nil, sleepGoal: Double? = nil,
+                taskList: [TaskRow]? = nil, energy: Energy? = nil, plants: Plants? = nil, bins: Bins? = nil) {
+        self.taskList = taskList
+        self.energy = energy
+        self.plants = plants
+        self.bins = bins
         self.days = days
         self.agenda = agenda
         self.habitList = habitList
@@ -356,6 +366,9 @@ extension APIClient {
 public enum AppLink {
     /// 0.21.0: the app's own fill-up screen, not one of SirisOS's pages.
     public static let fillUp = "/app/fill-up"
+    /// 0.25.0: the app's own trip and receipt screens, from the Quick actions widget.
+    public static let trip = "/app/trip"
+    public static let receipt = "/app/receipt"
 
     public static func url(_ path: String) -> URL {
         var c = URLComponents()

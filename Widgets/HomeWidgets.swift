@@ -48,7 +48,19 @@ struct GlanceEntry: TimelineEntry {
         habitList: [.init(name: "Meditate", done: true, streak: 12), .init(name: "Stretch", done: true, streak: 4),
                     .init(name: "Read", done: false), .init(name: "No phone in bed", done: false, streak: 2)],
         gymWeek: .init(days: [true, false, true, false, false, false, false], today: 3, perWeek: 4),
-        sleepGoal: 8), problem: nil, stale: false)
+        sleepGoal: 8,
+        taskList: [
+            .init(id: "1", title: "Book the car service", due: Glance.day(Date().addingTimeInterval(-86_400)), group: "overdue"),
+            .init(id: "2", title: "Send the drawings", due: Glance.day(Date()), time: "14:00"),
+            .init(id: "3", title: "Pick up the parcel", due: Glance.day(Date())),
+            .init(id: "4", title: "Call the plumber", due: Glance.day(Date().addingTimeInterval(86_400)), group: "week"),
+            .init(id: "5", title: "Print the tickets", due: Glance.day(Date().addingTimeInterval(2 * 86_400)), group: "week"),
+        ],
+        energy: .init(now: 62, start: 84, band: "Steady", summary: "Enough for your planned workout.",
+                      timeline: [84, 82, 80, 77, 75, 70, 68, 65, 62].enumerated().map { .init(time: String(format: "%02d:00", 7 + $0.offset), value: $0.element) }),
+        plants: .init(of: 5, due: [.init(id: "f", name: "Fern", late: 1), .init(id: "b", name: "Basil")], next: .init(name: "Monstera", days: 3)),
+        bins: .init(date: Glance.day(Date().addingTimeInterval(86_400)), kinds: ["rubbish", "recycling"], text: "Rubbish and recycling")),
+        problem: nil, stale: false)
 }
 
 extension ISO8601DateFormatter {
@@ -62,7 +74,7 @@ extension ISO8601DateFormatter {
 }
 
 enum GlanceLoader {
-    private static let cacheKey = "glance.last"
+    fileprivate static let cacheKey = "glance.last"
 
     static func entry() async -> GlanceEntry {
         let store = KeychainCredentialStore()
@@ -71,7 +83,7 @@ enum GlanceLoader {
         }
         do {
             let glance = try await APIClient(store: store).glance()
-            if let data = try? JSONEncoder().encode(glance) { UserDefaults.standard.set(data, forKey: cacheKey) }
+            keep(glance)
             return GlanceEntry(date: Date(), glance: glance, problem: nil, stale: false)
         } catch APIError.unpaired {
             return GlanceEntry(date: Date(), glance: nil, problem: "Pair SirisOS again in the app.", stale: false)
@@ -83,6 +95,18 @@ enum GlanceLoader {
             }
             return GlanceEntry(date: Date(), glance: nil, problem: "Can't reach SirisOS.", stale: false)
         }
+    }
+}
+
+extension GlanceLoader {
+    fileprivate static func keep(_ glance: Glance) {
+        if let data = try? JSONEncoder().encode(glance) { UserDefaults.standard.set(data, forKey: cacheKey) }
+    }
+
+    /// 0.25.0: a tap SirisOS has taken, in the kept glance too, so it still shows if the read after it doesn't get through.
+    static func change(_ edit: (Glance) -> Glance) {
+        guard let data = UserDefaults.standard.data(forKey: cacheKey), let last = try? JSONDecoder().decode(Glance.self, from: data) else { return }
+        keep(edit(last))
     }
 }
 
