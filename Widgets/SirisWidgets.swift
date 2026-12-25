@@ -6,6 +6,25 @@ import SirisKit
 
 @main
 struct SirisWidgets: WidgetBundle {
+    // 0.25.0: in two halves, as a bundle holds at most ten. The order here is the order in the widget gallery.
+    var body: some Widget {
+        FirstWidgets().body
+        ActionWidgets().body
+    }
+}
+
+struct ActionWidgets: WidgetBundle {
+    var body: some Widget {
+        TasksWidget()
+        RestedWidget()
+        EnergyWidget()
+        PlantsWidget()
+        BinsWidget()
+        QuickActionsWidget()
+    }
+}
+
+struct FirstWidgets: WidgetBundle {
     var body: some Widget {
         SirisGymLiveActivity()
         WorkTrackerLiveActivity()  // 0.14.0

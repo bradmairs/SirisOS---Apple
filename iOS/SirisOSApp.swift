@@ -37,8 +37,8 @@ struct SirisOSApp: App {
                 .onOpenURL { url in
                     // 0.18.0: a widget's tap, "sirisos://open?path=/tasks".
                     guard let path = AppLink.path(from: url) else { return }
-                    if path == AppLink.fillUp {  // 0.21.0: the Fuel widget
-                        Task { await model.whenReady(); model.requested = QuickAction.fuel }
+                    if let own = QuickAction.widget(path) {  // 0.21.0: the Fuel widget; 0.25.0: Quick actions
+                        Task { await model.whenReady(); model.requested = own }
                         return
                     }
                     Task { await model.openWhenReady(path) }
@@ -57,6 +57,10 @@ enum QuickAction {
     static let work = "com.bradmairs.sirisos.work"  // 0.14.0: Work's Now tracker
     static let settings = "com.bradmairs.sirisos.settings"  // 0.20.0: asked for by SirisOS's page, not on the icon
     static let notification = Notification.Name("SirisOSQuickAction")
+    /// 0.25.0: the app's own screen a widget's link opens; nil for SirisOS's pages.
+    static func widget(_ path: String) -> String? {
+        [AppLink.fillUp: fuel, AppLink.trip: trip, AppLink.receipt: receipt][path]
+    }
     @MainActor static var pending: String?
 
     @MainActor static func install() {

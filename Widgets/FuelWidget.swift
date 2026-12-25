@@ -10,8 +10,9 @@ struct FuelEntry: TimelineEntry {
 
 struct FuelProvider: TimelineProvider {
     func placeholder(in context: Context) -> FuelEntry { FuelEntry(date: Date()) }
-    func getSnapshot(in context: Context, completion: @escaping (FuelEntry) -> Void) { completion(FuelEntry(date: Date())) }
+    func getSnapshot(in context: Context, completion: @escaping (FuelEntry) -> Void) { Look.refresh(); completion(FuelEntry(date: Date())) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<FuelEntry>) -> Void) {
+        Look.refresh()
         completion(Timeline(entries: [FuelEntry(date: Date())], policy: .never))
     }
 }
@@ -39,8 +40,8 @@ struct FuelWidgetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Eyebrow(text: "Car", stale: false)
                     Spacer(minLength: 0)
-                    Image(systemName: "fuelpump.fill").font(.system(size: 34, weight: .semibold)).foregroundStyle(Siris.accent)
-                    Text("Log a fill-up").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+                    Image(systemName: "fuelpump.fill").font(.system(size: 34, weight: .semibold)).foregroundStyle(Look.accent)
+                    Text("Log a fill-up").font(Look.figure(15)).foregroundStyle(Look.ink)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }

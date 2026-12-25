@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 import SirisKit
 
 struct SettingsView: View {
@@ -28,6 +29,7 @@ struct SettingsView: View {
             TrailPhotosSection()
             NotificationsSection()
             LockSection()
+            WidgetsSection()
             WorkoutFocusSection()
             Section {
                 Button("Unpair this iPhone", role: .destructive) { confirming = true }
@@ -118,6 +120,29 @@ struct LockSection: View {
             }))
         } footer: {
             Text("Asks when SirisOS opens, and when you come back after five minutes away.")
+        }
+    }
+}
+
+/// 0.25.0: the Home Screen widgets' look.
+struct WidgetsSection: View {
+    @State private var style = WidgetStyleStore.load()
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            Picker("Look", selection: Binding(get: { style }, set: { chosen in
+                failed = !WidgetStyleStore.save(chosen)
+                style = WidgetStyleStore.load()
+                WidgetCenter.shared.reloadAllTimelines()
+            })) {
+                ForEach(WidgetStyle.allCases) { Text($0.label).tag($0) }
+            }
+            if failed { Text("Couldn't save that. Try again.").font(.footnote).foregroundStyle(.orange) }
+        } header: {
+            Text("Widgets")
+        } footer: {
+            Text("For every SirisOS widget on your Home Screen. The Lock Screen uses its own colours.")
         }
     }
 }

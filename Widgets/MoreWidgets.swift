@@ -44,7 +44,7 @@ struct SleepWidget: Widget {
     }
 }
 
-private let night = [Siris.brain, Siris.accent]
+private var night: [Color] { Look.bold ? [Look.ink, Look.ink] : [Look.brain, Look.accent] }
 
 struct SleepSmall: View {
     let glance: Glance
@@ -53,14 +53,14 @@ struct SleepSmall: View {
     var body: some View {
         let goal = glance.sleepGoal ?? 8
         VStack(alignment: .leading, spacing: 4) {
-            Eyebrow(text: "Last night", stale: stale, tint: Siris.brain)
+            Eyebrow(text: "Last night", stale: stale, tint: Look.brain)
             ZStack {
                 GlowRing(fraction: (glance.lastNight ?? 0) / goal, colors: night, lineWidth: 9)
                 VStack(spacing: 0) {
-                    Image(systemName: "moon.stars.fill").font(.system(size: 12)).foregroundStyle(Siris.brain)
+                    Image(systemName: "moon.stars.fill").font(.system(size: 12)).foregroundStyle(Look.brain)
                     Text(glance.lastNight.map(Glance.hours) ?? "–")
-                        .font(.system(size: 19, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink).minimumScaleFactor(0.6)
-                    Text("of \(Glance.hours(goal))").font(.system(size: 9, weight: .semibold)).foregroundStyle(Siris.ink3)
+                        .font(Look.figure(19)).foregroundStyle(Look.ink).minimumScaleFactor(0.6)
+                    Text("of \(Glance.hours(goal))").font(.system(size: 9, weight: .semibold)).foregroundStyle(Look.ink3)
                 }
                 .padding(.horizontal, 12)
             }
@@ -79,10 +79,10 @@ struct SleepMedium: View {
             SleepSmall(glance: glance, stale: stale).frame(width: 118)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("THIS WEEK").font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(Siris.ink3)
+                    Text("THIS WEEK").font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(Look.ink3)
                     Spacer()
                     if let avg = glance.sleepAverage {
-                        Text("avg \(Glance.hours(avg))").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Siris.brain)
+                        Text("avg \(Glance.hours(avg))").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Look.brain)
                     }
                 }
                 BarChart(days: glance.days ?? [], value: \.sleepHours, goal: goal, colors: night, top: max(goal * 1.2, 9))
@@ -140,10 +140,10 @@ struct ActivityRings: View {
     var body: some View {
         let w = size * 0.11
         ZStack {
-            GlowRing(fraction: (day?.steps ?? 0) / ActivityGoals.steps, colors: [Siris.accentStrong, Siris.accent], lineWidth: w)
-            GlowRing(fraction: (day?.exerciseMinutes ?? 0) / ActivityGoals.exercise, colors: [Siris.accent, Siris.mint], lineWidth: w)
+            GlowRing(fraction: (day?.steps ?? 0) / ActivityGoals.steps, colors: [Look.accentStrong, Look.accent], lineWidth: w)
+            GlowRing(fraction: (day?.exerciseMinutes ?? 0) / ActivityGoals.exercise, colors: [Look.accent, Look.mint], lineWidth: w)
                 .padding(w * 1.35)
-            GlowRing(fraction: (day?.mindfulMinutes ?? 0) / ActivityGoals.mindful, colors: [Siris.brain.opacity(0.7), Siris.brain], lineWidth: w)
+            GlowRing(fraction: (day?.mindfulMinutes ?? 0) / ActivityGoals.mindful, colors: [Look.brain.opacity(0.7), Look.brain], lineWidth: w)
                 .padding(w * 2.7)
         }
         .frame(width: size, height: size)
@@ -163,8 +163,8 @@ struct ActivitySmall: View {
                 Spacer(minLength: 0)
             }
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(Glance.compact(day?.steps ?? 0)).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
-                Text("steps").font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink3)
+                Text(Glance.compact(day?.steps ?? 0)).font(Look.figure(22)).foregroundStyle(Look.ink)
+                Text("steps").font(.system(size: 10, weight: .semibold)).foregroundStyle(Look.ink3)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -185,10 +185,10 @@ struct ActivityMedium: View {
             }
             .frame(width: 104)
             VStack(alignment: .leading, spacing: 5) {
-                RingLegend(color: Siris.accent, label: "Steps", value: Glance.compact(day?.steps ?? 0))
-                RingLegend(color: Siris.mint, label: "Exercise", value: "\(Int(day?.exerciseMinutes ?? 0)) min")
-                RingLegend(color: Siris.brain, label: "Mindful", value: "\(Int(day?.mindfulMinutes ?? 0)) min")
-                BarChart(days: glance.days ?? [], value: \.steps, goal: ActivityGoals.steps, colors: [Siris.accentStrong, Siris.accent],
+                RingLegend(color: Look.accent, label: "Steps", value: Glance.compact(day?.steps ?? 0))
+                RingLegend(color: Look.mint, label: "Exercise", value: "\(Int(day?.exerciseMinutes ?? 0)) min")
+                RingLegend(color: Look.brain, label: "Mindful", value: "\(Int(day?.mindfulMinutes ?? 0)) min")
+                BarChart(days: glance.days ?? [], value: \.steps, goal: ActivityGoals.steps, colors: [Look.accentStrong, Look.accent],
                          top: max(((glance.days ?? []).compactMap(\.steps).max() ?? 0) * 1.1, ActivityGoals.steps * 1.2))
                     .padding(.top, 2)
             }
@@ -203,10 +203,10 @@ struct RingLegend: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 6, height: 6).shadow(color: color, radius: 3)
-            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Siris.ink2)
+            Look.dot.fill(color).frame(width: 6, height: 6).glow(color: color, radius: 3)
+            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Look.ink2)
             Spacer(minLength: 4)
-            Text(value).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+            Text(value).font(Look.figure(12)).foregroundStyle(Look.ink)
         }
     }
 }
@@ -251,15 +251,15 @@ struct AgendaView: View {
                 Eyebrow(text: "Today", stale: stale)
                 Spacer()
                 Text(Date(), format: .dateTime.weekday(.wide).day().month(.abbreviated))
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Siris.ink3)
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Look.ink3)
             }
             if items.isEmpty {
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
-                    Image(systemName: "sparkles").font(.system(size: 22, weight: .semibold)).foregroundStyle(Siris.mint)
-                        .shadow(color: Siris.mint.opacity(0.6), radius: 8)
+                    Image(systemName: "sparkles").font(.system(size: 22, weight: .semibold)).foregroundStyle(Look.mint)
+                        .glow(color: Look.mint.opacity(0.6), radius: 8)
                     Text(glance.agenda == nil ? "Your calendar didn't answer." : "Clear for the rest of today")
-                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Siris.ink)
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(Look.ink)
                 }
                 Spacer(minLength: 0)
             } else {
@@ -284,20 +284,20 @@ struct AgendaRow: View {
         let on = item.isOn(at: Date())
         HStack(alignment: .top, spacing: 8) {
             Text(item.startDate.map { $0.formatted(date: .omitted, time: .shortened) } ?? "")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(on ? Siris.accent : Siris.ink2)
+                .font(Look.figure(11))
+                .foregroundStyle(on ? Look.accent : Look.ink2)
                 .frame(width: 52, alignment: .trailing)
                 .padding(.top, 7)
             VStack(spacing: 0) {
-                Circle()
-                    .fill(on ? Siris.accent : Siris.glassFill)
-                    .overlay(Circle().stroke(Siris.accent, lineWidth: 1.5))
-                    .shadow(color: Siris.accent.opacity(on ? 0.9 : 0.4), radius: on ? 5 : 2)
+                Look.dot
+                    .fill(on ? Look.accent : Look.glassFill)
+                    .overlay(Look.dot.stroke(Look.accent, lineWidth: 1.5))
+                    .glow(color: Look.accent.opacity(on ? 0.9 : 0.4), radius: on ? 5 : 2)
                     .frame(width: 9, height: 9)
                     .padding(.top, 9)
                 if !last {
                     Rectangle()
-                        .fill(LinearGradient(colors: [Siris.accent.opacity(0.6), Siris.accent.opacity(0.1)], startPoint: .top, endPoint: .bottom))
+                        .fill(LinearGradient(colors: [Look.accent.opacity(0.6), Look.accent.opacity(0.1)], startPoint: .top, endPoint: .bottom))
                         .frame(width: 1.5)
                 }
             }
@@ -305,14 +305,14 @@ struct AgendaRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     if on {
-                        Text("NOW").font(.system(size: 8, weight: .heavy)).tracking(0.8).foregroundStyle(Siris.accentInk)
+                        Text("NOW").font(.system(size: 8, weight: .heavy)).tracking(0.8).foregroundStyle(Look.accentInk)
                             .padding(.horizontal, 5).padding(.vertical, 1.5)
-                            .background(Capsule().fill(Siris.accent))
+                            .background(Look.pill.fill(Look.accent))
                     }
-                    Text(item.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1)
+                    Text(item.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(1)
                 }
                 if let place = item.location {
-                    Text(place).font(.system(size: 10)).foregroundStyle(Siris.ink3).lineLimit(1)
+                    Text(place).font(.system(size: 10)).foregroundStyle(Look.ink3).lineLimit(1)
                 }
             }
             .padding(.horizontal, 9)
@@ -350,17 +350,17 @@ struct HabitsSmall: View {
         let list = glance.habitList ?? []
         let done = list.filter(\.done).count
         VStack(alignment: .leading, spacing: 6) {
-            Eyebrow(text: "Habits", stale: stale, tint: Siris.mint)
+            Eyebrow(text: "Habits", stale: stale, tint: Look.mint)
             ZStack {
-                GlowRing(fraction: list.isEmpty ? 0 : Double(done) / Double(list.count), colors: [Siris.accent, Siris.mint], lineWidth: 9)
+                GlowRing(fraction: list.isEmpty ? 0 : Double(done) / Double(list.count), colors: [Look.accent, Look.mint], lineWidth: 9)
                 VStack(spacing: -2) {
-                    Text("\(done)").font(.system(size: 28, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
-                    Text("of \(list.count)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink3)
+                    Text("\(done)").font(Look.figure(28)).foregroundStyle(Look.ink)
+                    Text("of \(list.count)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Look.ink3)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Text(list.isEmpty ? "None today" : done == list.count ? "All done today" : "\(list.count - done) to go")
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(done == list.count && !list.isEmpty ? Siris.mint : Siris.ink2)
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(done == list.count && !list.isEmpty ? Look.mint : Look.ink2)
                 .frame(maxWidth: .infinity)
         }
     }
@@ -375,7 +375,7 @@ struct HabitsMedium: View {
         HStack(spacing: 12) {
             HabitsSmall(glance: glance, stale: stale).frame(width: 100)
             if list.isEmpty {
-                Text("No habits today").font(.system(size: 13)).foregroundStyle(Siris.ink2).frame(maxWidth: .infinity)
+                Text("No habits today").font(.system(size: 13)).foregroundStyle(Look.ink2).frame(maxWidth: .infinity)
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                     ForEach(Array(list.enumerated()), id: \.offset) { _, h in HabitPill(habit: h) }
@@ -391,20 +391,20 @@ struct HabitPill: View {
     var body: some View {
         HStack(spacing: 5) {
             ZStack {
-                Circle().fill(habit.done ? Siris.mint : Color.clear)
-                    .overlay(Circle().stroke(habit.done ? Siris.mint : Siris.rimHigh, lineWidth: 1.2))
-                    .shadow(color: habit.done ? Siris.mint.opacity(0.8) : .clear, radius: 4)
-                if habit.done { Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(Siris.accentInk) }
+                Look.dot.fill(habit.done ? Look.mint : Color.clear)
+                    .overlay(Look.dot.stroke(habit.done ? Look.mint : Look.rimHigh, lineWidth: 1.2))
+                    .glow(color: habit.done ? Look.mint.opacity(0.8) : .clear, radius: 4)
+                if habit.done { Image(systemName: "checkmark").font(.system(size: 8, weight: .heavy)).foregroundStyle(Look.accentInk) }
             }
             .frame(width: 15, height: 15)
-            Text(habit.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(habit.done ? Siris.ink : Siris.ink2).lineLimit(1)
+            Text(habit.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(habit.done ? Look.ink : Look.ink2).lineLimit(1)
             Spacer(minLength: 0)
             if habit.streak >= 3 {
                 HStack(spacing: 1) {
                     Image(systemName: "flame.fill").font(.system(size: 8))
-                    Text("\(habit.streak)").font(.system(size: 9, weight: .bold, design: .rounded))
+                    Text("\(habit.streak)").font(Look.figure(9))
                 }
-                .foregroundStyle(Siris.warning)
+                .foregroundStyle(Look.warning)
             }
         }
         .padding(.horizontal, 7)
@@ -440,19 +440,19 @@ struct GymSmall: View {
             Eyebrow(text: "SETSTRA", stale: stale)
             Spacer(minLength: 2)
             if glance.gym?.trainedToday == true {
-                Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(Siris.mint)
-                    .shadow(color: Siris.mint.opacity(0.6), radius: 8)
-                Text("Trained today").font(.system(size: 15, weight: .bold)).foregroundStyle(Siris.ink)
+                Image(systemName: "checkmark.seal.fill").font(.system(size: 26)).foregroundStyle(Look.mint)
+                    .glow(color: Look.mint.opacity(0.6), radius: 8)
+                Text("Trained today").font(.system(size: 15, weight: .bold)).foregroundStyle(Look.ink)
             } else {
-                Image(systemName: "dumbbell.fill").font(.system(size: 22)).foregroundStyle(Siris.accent)
-                    .shadow(color: Siris.accent.opacity(0.6), radius: 8)
-                Text(glance.gym?.next ?? "No routine").font(.system(size: 17, weight: .bold, design: .rounded))
-                    .foregroundStyle(Siris.ink).lineLimit(2).minimumScaleFactor(0.7)
+                Image(systemName: "dumbbell.fill").font(.system(size: 22)).foregroundStyle(Look.accent)
+                    .glow(color: Look.accent.opacity(0.6), radius: 8)
+                Text(glance.gym?.next ?? "No routine").font(Look.figure(17))
+                    .foregroundStyle(Look.ink).lineLimit(2).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 4)
             if let week = glance.gymWeek {
                 WeekStrip(week: week)
-                Text(week.line).font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink2)
+                Text(week.line).font(.system(size: 10, weight: .semibold)).foregroundStyle(Look.ink2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -469,13 +469,13 @@ struct WeekStrip: View {
                 let trained = i < week.days.count && week.days[i]
                 VStack(spacing: 3) {
                     ZStack {
-                        Circle().fill(trained ? Siris.accent : Siris.hairline)
-                            .shadow(color: trained ? Siris.accent.opacity(0.8) : .clear, radius: 3)
-                        if i == week.today { Circle().stroke(Siris.ink, lineWidth: 1).padding(-2.5) }
+                        Look.dot.fill(trained ? (Look.bold && i != week.today ? Look.ink : Look.accent) : Look.hairline)
+                            .glow(color: trained ? Look.accent.opacity(0.8) : .clear, radius: 3)
+                        if i == week.today, !Look.bold { Circle().stroke(Look.ink, lineWidth: 1).padding(-2.5) }
                     }
                     .frame(width: 9, height: 9)
                     Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(i == week.today ? Siris.ink : Siris.ink3)
+                        .foregroundStyle(i == week.today ? Look.ink : Look.ink3)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -518,20 +518,20 @@ struct BarChart: View {
                             p.move(to: CGPoint(x: 0, y: y))
                             p.addLine(to: CGPoint(x: geo.size.width, y: y))
                         }
-                        .stroke(Siris.ink3.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        .stroke(Look.ink3.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     }
                     HStack(alignment: .bottom, spacing: 5) {
                         ForEach(Array(days.enumerated()), id: \.offset) { i, day in
                             let v = day[keyPath: value] ?? 0
                             let isToday = i == days.count - 1
                             let met = goal.map { v >= $0 } ?? false
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            (Look.bold ? AnyShape(Slant(lean: 0.17)) : AnyShape(RoundedRectangle(cornerRadius: 3, style: .continuous)))
                                 .fill(v > 0
-                                      ? AnyShapeStyle(LinearGradient(colors: met ? [colors.first ?? Siris.accent, Siris.mint] : colors,
+                                      ? Look.bold ? AnyShapeStyle(isToday ? Look.accent : Look.ink) : AnyShapeStyle(LinearGradient(colors: met ? [colors.first ?? Look.accent, Look.mint] : colors,
                                                                      startPoint: .bottom, endPoint: .top))
-                                      : AnyShapeStyle(Siris.hairline))
-                                .opacity(isToday || v == 0 ? 1 : 0.7)
-                                .shadow(color: (colors.last ?? Siris.accent).opacity(isToday ? 0.8 : 0.3), radius: isToday ? 4 : 2)
+                                      : AnyShapeStyle(Look.hairline))
+                                .opacity(isToday || v == 0 || Look.bold ? 1 : 0.7)
+                                .glow(color: (colors.last ?? Look.accent).opacity(isToday ? 0.8 : 0.3), radius: isToday ? 4 : 2)
                                 .frame(height: max(h * min(v / max(top, 1), 1), 3))
                                 .frame(maxWidth: .infinity)
                         }
@@ -541,7 +541,7 @@ struct BarChart: View {
             HStack(spacing: 5) {
                 ForEach(Array(days.enumerated()), id: \.offset) { i, day in
                     Text(day.initial).font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(i == days.count - 1 ? Siris.ink : Siris.ink3)
+                        .foregroundStyle(i == days.count - 1 ? Look.ink : Look.ink3)
                         .frame(maxWidth: .infinity)
                 }
             }
