@@ -10,21 +10,13 @@ import SirisKit
 /// a tap tells the page to open that screen. The page sends the tabs and which one you're on (SirisOS 12.47).
 struct SirisOSTabs: View {
     @ObservedObject var web: WebShell
-    @EnvironmentObject private var model: AppModel
     @State private var selected = ""
 
     var body: some View {
         TabView(selection: choice) {
             ForEach(web.tabs.tabs) { tab in
-                ZStack {
-                    WebHost(shell: web, active: selected == tab.to)
-                        .ignoresSafeArea()
-                        .accessibilityHidden(nativeTasks || nativeHealth)
-                    // 0.21.0: the app's own Tasks, over the page's (which stays open behind it, for the full page).
-                    if nativeTasks, selected == tab.to { TasksScreen(store: model.tasks, web: web) }
-                    // 0.26.0: and its own Health.
-                    if nativeHealth, selected == tab.to { HealthScreen(store: model.health, web: web) }
-                }
+                WebHost(shell: web, active: selected == tab.to)
+                    .ignoresSafeArea()
                     .tag(tab.to)
                     .tabItem { Label(tab.label, systemImage: Self.symbol(tab.symbol)) }
                     // Out of the way in a workout and under the page's sheets, dialogs and menu.
@@ -35,9 +27,6 @@ struct SirisOSTabs: View {
         .onAppear(perform: follow)
         .onChange(of: web.tabs) { _, _ in follow() }
     }
-
-    private var nativeTasks: Bool { web.tabs.onTasks && !web.fullTasks }
-    private var nativeHealth: Bool { web.tabs.onHealth && !web.fullHealth }
 
     /// A tap on a tab opens it in the page; on the tab you're already on, the page goes back to the top.
     private var choice: Binding<String> {

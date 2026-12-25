@@ -40,6 +40,7 @@
 - [x] Six more widgets, some answered in place: Tasks, How rested, Energy, Plants, Bin night and Quick actions (0.25.0, SirisOS 12.87)
 - [x] Notifications asked for once, a "Send a test" button, and the push token sent at every launch (0.20.0, SirisOS 12.55)
 - [x] Health as the app's own screen, with the last figures offline; shake to undo; every old night of sleep sent (0.26.0, SirisOS 12.64's changes)
+- [x] Taken out again at Brad's request: the app's own Health and Tasks screens. SirisOS's pages show instead (0.26.1)
 - [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief
 - [ ] Offline: a local copy of tasks, habits and the gym history (see [offline.md](offline.md))
