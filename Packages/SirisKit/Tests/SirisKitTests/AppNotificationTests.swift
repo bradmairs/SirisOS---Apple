@@ -57,4 +57,42 @@ final class AppNotificationTests: XCTestCase {
         XCTAssertEqual(result, NotificationTest(sent: false, instant: false, detail: "Apple turned down the key."))
         XCTAssertEqual(server.seen.last?.httpMethod, "POST")
     }
+
+    /// 0.27.0: buttons you type into, the server's names for each set, and saying a notification was opened.
+    func testTypesAnAnswerInANotification() async throws {
+        let server = FakeServer()
+        server.on("/api/v1/devices/session", (200, #"{"access_token":"t1","expires_in":3600}"#))
+        server.on("/api/v1/push/app", (200, #"""
+        {"registered":true,"topics":["brief"],"seq":3,"instant":true,"categories":[{"id":"sirisos-1a2b","actions":[
+          {"action":"km","title":"Type the reading","input":{"placeholder":"Odometer, in km","button":"Save"}},{"action":"not","title":"Not driving"}]}]}
+        """#))
+        server.on("/api/v1/push/app/collect", (200, #"""
+        {"registered":true,"seq":4,"items":[{"seq":4,"title":"Odometer","key":"odometer:start:2026-12-23","topic":"brief","timely":true,"category":"sirisos-1a2b","token":"abc",
+          "actions":[{"action":"km","title":"Type the reading","input":{"placeholder":"Odometer, in km","button":"Save"}},{"action":"not","title":"Not driving"}]}]}
+        """#))
+        server.on("/api/v1/push/act", (200, #"{"done":"km","message":"Started at 84,210 km.","url":"/"}"#))
+        server.on("/api/v1/push/act/opened", (200, #"{"counted":true}"#))
+        let store = MemoryCredentialStore(Credentials(server: URL(string: "https://sirisos.home")!, deviceKey: "sdk_abc", deviceID: "d1", deviceName: "iPhone"))
+        let api = APIClient(store: store, transport: server)
+
+        let settings = try await api.registerNotifications(topics: ["brief"], label: "iPhone")
+        XCTAssertEqual(server.body(1)["replies"] as? Bool, true)
+        let ready = try XCTUnwrap(settings.categories?.first)
+        XCTAssertEqual(ready.actions[0].input, AppNotification.Action.Input(placeholder: "Odometer, in km", button: "Save"))
+        XCTAssertNil(ready.actions[1].input)
+        XCTAssertEqual(try JSONDecoder().decode(NotificationButtons.self, from: JSONEncoder().encode(ready)), ready, "kept between launches")
+
+        let item = try await api.collectNotifications(after: 3).items[0]
+        XCTAssertEqual(item.category, ready.id)
+        XCTAssertEqual(item.timely, true)
+        XCTAssertEqual(item.topic, "brief")
+
+        let said = try await api.pressNotificationAction(token: "abc", action: "km", text: "84210")
+        XCTAssertEqual(said, "Started at 84,210 km.")
+        XCTAssertEqual(server.body(server.seen.count - 1)["text"] as? String, "84210")
+        _ = try await api.pressNotificationAction(token: "abc", action: "not")
+        XCTAssertNil(server.body(server.seen.count - 1)["text"], "nothing typed: nothing sent for it")
+        await api.openedNotification(key: "odometer:start:2026-12-23")
+        XCTAssertEqual(server.body(server.seen.count - 1)["key"] as? String, "odometer:start:2026-12-23")
+    }
 }
