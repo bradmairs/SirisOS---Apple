@@ -43,7 +43,6 @@ final class ShakeToUndo {
             guard await ask("Undo your last change?", last.question(), yes: "Undo") else { return }
             let said = try await model.api.undoNewest(last.id)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            await model.tasks.load()  // SirisOS's own pages follow by themselves
             await tell("Undone", said)
         } catch is CancellationError {
             return

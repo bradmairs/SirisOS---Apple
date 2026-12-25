@@ -62,18 +62,8 @@ public struct WebTabs: Equatable, Sendable {
     /// The same tabs, out of sight (0.17.1: a page loading, or signed out), so iOS's bar isn't taken down and rebuilt.
     public var hiding: WebTabs { WebTabs(tabs: tabs, active: active, hidden: true, path: path) }
 
-    /// 0.21.0: signed out: the same, and on no page, so none of the app's own screens covers the sign-in.
+    /// 0.21.0: signed out: the same, and on no page, so nothing takes it for the page you were on.
     public var signedOut: WebTabs { WebTabs(tabs: tabs, active: active, hidden: true) }
-
-    /// 0.21.0: the app has its own Tasks screen for exactly this page. One that asks for more (a task to open, say)
-    /// stays with SirisOS's.
-    public var onTasks: Bool {
-        if let path { return path == "/tasks" }
-        return showing && tabs.indices.contains(active) && tabs[active].to == "/tasks"
-    }
-
-    /// 0.26.0: and its own Health screen, for the page itself. Its other tabs ("/health?view=log") stay with SirisOS's.
-    public var onHealth: Bool { path == "/health" }
 
     /// Whether there's a bar to show.
     public var showing: Bool { !hidden && !tabs.isEmpty }

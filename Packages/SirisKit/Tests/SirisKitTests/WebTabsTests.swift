@@ -76,12 +76,14 @@ final class WebTabsTests: XCTestCase {
         XCTAssertEqual(argument(WebTabs.tapScript("/x\"); alert(1); (\"")), "/x\"); alert(1); (\"")
     }
 
-    /// 0.26.0: the app's Health is only for the page itself.
-    func testHealthIsOnlyThePageItself() {
-        func on(_ path: String?) -> Bool { WebTabs(tabs: [WebTab(to: "/health", label: "Health")], active: 0, hidden: false, path: path).onHealth }
-        XCTAssertTrue(on("/health"))
-        XCTAssertFalse(on("/health?view=log"))
-        XCTAssertFalse(on("/fitness"))
-        XCTAssertFalse(on(nil), "an older SirisOS keeps its own page")
+    /// The page you're on: Shake to undo keeps out of a workout by it, and signed out is on no page.
+    func testKnowsThePageYoureOn() {
+        let tabs = [["to": "/", "label": "Home"], ["to": "/tasks", "label": "Tasks"]]
+        let page = WebTabs(message: ["type": "tabs", "tabs": tabs, "active": 1, "hidden": false, "path": "/gym/workout"])!
+        XCTAssertEqual(page.path, "/gym/workout")
+        XCTAssertEqual(page.hiding.path, "/gym/workout")
+        XCTAssertNil(page.signedOut.path)
+        XCTAssertEqual(page.choosing("/tasks").path, "/tasks")
+        XCTAssertNil(WebTabs(message: ["type": "tabs", "tabs": tabs, "active": 1])!.path, "an older SirisOS doesn't say")
     }
 }
