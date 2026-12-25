@@ -559,14 +559,14 @@ struct BinsView: View {
         }
     }
 
-    /// The lids' usual colours: red, yellow, green, purple.
+    /// The lids' usual colours, in either look: red, yellow, green, purple.
     static func lid(_ kind: String) -> Color {
         switch kind {
-        case "rubbish": return Look.critical
-        case "recycling": return Look.warning
-        case "green": return Look.mint
-        case "glass": return Look.brain
-        default: return Look.accent
+        case "rubbish": return Siris.critical
+        case "recycling": return Siris.warning
+        case "green": return Siris.mint
+        case "glass": return Siris.brain
+        default: return Siris.accent
         }
     }
 }
