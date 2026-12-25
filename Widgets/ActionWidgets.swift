@@ -102,11 +102,11 @@ struct TasksList: View {
                 Eyebrow(text: "Tasks", stale: entry.stale)
                 Spacer(minLength: 4)
                 if let n = glance.tasks?.count, n > 0 {
-                    Text(roomy ? "\(n) due" : "\(n)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink2)
+                    Text(roomy ? "\(n) due" : "\(n)").font(Look.figure(11)).foregroundStyle(Look.ink2)
                 }
             }
             if glance.taskList == nil {
-                Text(needsUpdate).font(.system(size: 12)).foregroundStyle(Siris.ink2)
+                Text(needsUpdate).font(.system(size: 12)).foregroundStyle(Look.ink2)
             } else if all.isEmpty {
                 AllClear(text: "Nothing due this week")
             } else {
@@ -127,19 +127,19 @@ struct TaskLine: View {
         let late = task.isLate(today: today)
         HStack(spacing: 8) {
             Button(intent: TickTaskIntent(id: task.id)) {
-                Circle()
-                    .stroke(late ? Siris.warning : Siris.accent, lineWidth: 1.6)
-                    .shadow(color: (late ? Siris.warning : Siris.accent).opacity(0.7), radius: 3)
+                (Look.bold ? AnyShape(Rectangle()) : AnyShape(Circle()))
+                    .stroke(late ? Look.warning : Look.accent, lineWidth: 1.6)
+                    .glow(color: (late ? Look.warning : Look.accent).opacity(0.7), radius: 3)
                     .frame(width: 17, height: 17)
                     .padding(4)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Finish \(task.title)")
-            Text(task.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(roomy ? 1 : 2)
+            Text(task.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(roomy ? 1 : 2)
             Spacer(minLength: 0)
             if roomy, let when = task.when(today: today) {
-                Text(when).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(late ? Siris.warning : Siris.ink3).lineLimit(1)
+                Text(when).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(late ? Look.warning : Look.ink3).lineLimit(1)
                     .layoutPriority(1)
             }
         }
@@ -147,6 +147,7 @@ struct TaskLine: View {
         .padding(.trailing, roomy ? 4 : 0)
         .padding(.vertical, roomy ? 3 : 0)
         .background { if roomy { Color.clear.glassPanel(radius: 11) } }
+        .overlay(alignment: .leading) { if roomy, Look.bold { Rectangle().fill(late ? Look.warning : Look.ink).frame(width: 3) } }
     }
 }
 
@@ -155,9 +156,9 @@ struct AllClear: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: "sparkles").font(.system(size: 24, weight: .semibold)).foregroundStyle(Siris.mint)
-                .shadow(color: Siris.mint.opacity(0.6), radius: 8)
-            Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+            Image(systemName: "sparkles").font(.system(size: 24, weight: .semibold)).foregroundStyle(Look.mint)
+                .glow(color: Look.mint.opacity(0.6), radius: 8)
+            Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(2)
         }
         .frame(maxHeight: .infinity)
     }
@@ -203,8 +204,8 @@ struct RestedView: View {
             HStack(spacing: 14) {
                 question.frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("THIS WEEK").font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(Siris.ink3)
-                    BarChart(days: glance.days ?? [], value: \.rested, goal: 4, colors: [Siris.brain, Siris.accent], top: 5)
+                    Text("THIS WEEK").font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(Look.ink3)
+                    BarChart(days: glance.days ?? [], value: \.rested, goal: 4, colors: [Look.brain, Look.accent], top: 5)
                 }
                 .padding(10)
                 .frame(width: 142)
@@ -218,25 +219,25 @@ struct RestedView: View {
     @ViewBuilder private var question: some View {
         let given = glance.rested(on: day)
         VStack(alignment: .leading, spacing: 6) {
-            Eyebrow(text: "How rested", stale: entry.stale, tint: Siris.brain)
+            Eyebrow(text: "How rested", stale: entry.stale, tint: Look.brain)
             Spacer(minLength: 0)
             if let given, (1...5).contains(given) {
                 Text(Glance.restedWords[given - 1])
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .foregroundStyle(LinearGradient(colors: [Siris.ink, Siris.brain], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .font(Look.figure(26))
+                    .foregroundStyle(LinearGradient(colors: [Look.ink, Look.bold ? Look.ink : Look.brain], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .minimumScaleFactor(0.7).lineLimit(1)
             } else {
-                Text("How rested do you feel?").font(.system(size: 14, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+                Text("How rested do you feel?").font(.system(size: 14, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(2)
             }
             HStack(spacing: 4) {
                 ForEach(1...5, id: \.self) { n in
                     Button(intent: RateRestIntent(rating: n, day: day)) {
                         ZStack {
-                            Circle().fill(n <= (given ?? 0) ? Siris.brain : Siris.glassFill)
-                                .overlay(Circle().stroke(n <= (given ?? 0) ? Color.clear : Siris.rimHigh, lineWidth: 1))
-                                .shadow(color: n <= (given ?? 0) ? Siris.brain.opacity(0.7) : .clear, radius: 4)
-                            Text("\(n)").font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(n <= (given ?? 0) ? Siris.accentInk : Siris.ink2)
+                            Look.dot.fill(n <= (given ?? 0) ? (Look.bold ? (n == given ? Look.accent : Look.ink) : Look.brain) : Look.glassFill)
+                                .overlay(Look.dot.stroke(n <= (given ?? 0) ? Color.clear : Look.rimHigh, lineWidth: 1))
+                                .glow(color: n <= (given ?? 0) ? Look.brain.opacity(0.7) : .clear, radius: 4)
+                            Text("\(n)").font(Look.figure(11))
+                                .foregroundStyle(n <= (given ?? 0) ? Look.accentInk : Look.ink2)
                         }
                         .frame(maxWidth: 26, maxHeight: 26)
                         .aspectRatio(1, contentMode: .fit)
@@ -251,7 +252,7 @@ struct RestedView: View {
                 Spacer(minLength: 2)
                 Text("Great")
             }
-            .font(.system(size: 9, weight: .semibold)).foregroundStyle(Siris.ink3)
+            .font(.system(size: 9, weight: .semibold)).foregroundStyle(Look.ink3)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -281,13 +282,13 @@ struct EnergyWidget: Widget {
 extension Glance.Energy {
     var colors: [Color] {
         switch level {
-        case .charged: return [Siris.accentStrong, Siris.accent, Siris.mint]
-        case .steady: return [Siris.accentStrong, Siris.accent]
-        case .low: return [Siris.warning.opacity(0.55), Siris.warning]
-        case .drained: return [Siris.critical.opacity(0.55), Siris.critical]
+        case .charged: return [Look.accentStrong, Look.accent, Look.mint]
+        case .steady: return [Look.accentStrong, Look.accent]
+        case .low: return [Look.warning.opacity(0.55), Look.warning]
+        case .drained: return [Look.critical.opacity(0.55), Look.critical]
         }
     }
-    var tint: Color { colors.last ?? Siris.accent }
+    var tint: Color { colors.last ?? Look.accent }
 }
 
 struct EnergySmall: View {
@@ -295,15 +296,33 @@ struct EnergySmall: View {
     let stale: Bool
 
     var body: some View {
+        if Look.bold { big } else { ring }
+    }
+
+    /// Bold black: the figure, as big as it goes, and a bar under it.
+    private var big: some View {
+        let low = energy?.level == .low || energy?.level == .drained
+        return VStack(alignment: .leading, spacing: 5) {
+            Eyebrow(text: "Energy", stale: stale, tint: low ? Look.warning : Look.accent)
+            Spacer(minLength: 0)
+            Text(energy?.now.map { "\(Int($0.rounded()))" } ?? "–").font(Look.figure(62)).foregroundStyle(Look.ink).lineLimit(1).minimumScaleFactor(0.5)
+            Spacer(minLength: 0)
+            BoldBar(fraction: (energy?.now ?? 0) / 100, tint: low ? Look.warning : Look.accent)
+            Text((energy?.word ?? "Not yet").uppercased()).font(.system(size: 10, weight: .bold)).foregroundStyle(low ? Look.warning : Look.accent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var ring: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Eyebrow(text: "Energy", stale: stale, tint: energy?.tint ?? Siris.accent)
+            Eyebrow(text: "Energy", stale: stale, tint: energy?.tint ?? Look.accent)
             ZStack {
-                GlowRing(fraction: (energy?.now ?? 0) / 100, colors: energy?.colors ?? [Siris.accent], lineWidth: 9)
+                GlowRing(fraction: (energy?.now ?? 0) / 100, colors: energy?.colors ?? [Look.accent], lineWidth: 9)
                 VStack(spacing: 0) {
-                    Image(systemName: "bolt.fill").font(.system(size: 11)).foregroundStyle(energy?.tint ?? Siris.ink3)
+                    Image(systemName: "bolt.fill").font(.system(size: 11)).foregroundStyle(energy?.tint ?? Look.ink3)
                     Text(energy?.now.map { "\(Int($0.rounded()))" } ?? "–")
-                        .font(.system(size: 24, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
-                    Text(energy?.word ?? "Not yet").font(.system(size: 9, weight: .semibold)).foregroundStyle(Siris.ink3)
+                        .font(Look.figure(24)).foregroundStyle(Look.ink)
+                    Text(energy?.word ?? "Not yet").font(.system(size: 9, weight: .semibold)).foregroundStyle(Look.ink3)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -321,19 +340,19 @@ struct EnergyMedium: View {
             EnergySmall(energy: energy, stale: stale).frame(width: 118)
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text("TODAY").font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(Siris.ink3)
+                    Text("TODAY").font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(Look.ink3)
                     Spacer()
                     if let start = energy?.start {
-                        Text("woke at \(Int(start.rounded()))").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Siris.ink2)
+                        Text("woke at \(Int(start.rounded()))").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Look.ink2)
                     }
                 }
                 if let points = energy?.timeline?.map(\.value), points.count > 1 {
-                    GlowLine(values: points, color: energy?.tint ?? Siris.accent)
+                    GlowLine(values: points, color: energy?.tint ?? Look.accent)
                 } else {
                     Spacer(minLength: 0)
                 }
                 Text(energy?.summary ?? "It shows once last night's sleep is in.").font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Siris.ink2).lineLimit(2)
+                    .foregroundStyle(Look.ink2).lineLimit(2)
             }
             .padding(10)
             .frame(maxHeight: .infinity)
@@ -362,9 +381,9 @@ struct GlowLine: View {
                     p.closeSubpath()
                 }
                 .fill(LinearGradient(colors: [color.opacity(0.35), color.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                line.stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).shadow(color: color.opacity(0.7), radius: 4)
+                line.stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).glow(color: color.opacity(0.7), radius: 4)
                 if let last = points.last {
-                    Circle().fill(Siris.ink).frame(width: 6, height: 6).shadow(color: color, radius: 4).position(last)
+                    Circle().fill(Look.ink).frame(width: 6, height: 6).glow(color: color, radius: 4).position(last)
                 }
             }
         }
@@ -409,18 +428,18 @@ struct PlantsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Eyebrow(text: "Plants", stale: stale, tint: Siris.mint)
+                Eyebrow(text: "Plants", stale: stale, tint: Look.mint)
                 Spacer(minLength: 4)
-                if wide, let plants, !plants.due.isEmpty { Text(plants.line).font(.system(size: 11, weight: .semibold)).foregroundStyle(Siris.ink3) }
+                if wide, let plants, !plants.due.isEmpty { Text(plants.line).font(.system(size: 11, weight: .semibold)).foregroundStyle(Look.ink3) }
             }
             if let plants {
                 if plants.due.isEmpty {
                     Spacer(minLength: 0)
-                    Image(systemName: "leaf.fill").font(.system(size: 28, weight: .semibold)).foregroundStyle(Siris.mint)
-                        .shadow(color: Siris.mint.opacity(0.6), radius: 8)
-                    Text(plants.of == 0 ? "No plants yet" : "All watered").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+                    Image(systemName: "leaf.fill").font(.system(size: 28, weight: .semibold)).foregroundStyle(Look.mint)
+                        .glow(color: Look.mint.opacity(0.6), radius: 8)
+                    Text(plants.of == 0 ? "No plants yet" : "All watered").font(Look.figure(15)).foregroundStyle(Look.ink)
                     if plants.of > 0, plants.next != nil {
-                        Text("Next: \(plants.line)").font(.system(size: 11, weight: .medium)).foregroundStyle(Siris.ink2).lineLimit(2)
+                        Text("Next: \(plants.line)").font(.system(size: 11, weight: .medium)).foregroundStyle(Look.ink2).lineLimit(2)
                     }
                     Spacer(minLength: 0)
                 } else if wide {
@@ -431,19 +450,19 @@ struct PlantsView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(plants.due.prefix(plants.due.count > 3 ? 2 : 3)) { p in
                             HStack(spacing: 5) {
-                                Image(systemName: "drop.fill").font(.system(size: 9)).foregroundStyle(p.late > 0 ? Siris.warning : Siris.accent)
-                                Text(p.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1)
+                                Image(systemName: "drop.fill").font(.system(size: 9)).foregroundStyle(p.late > 0 ? Look.warning : Look.accent)
+                                Text(p.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(1)
                             }
                         }
                         if plants.due.count > 3 {
-                            Text("and \(plants.due.count - 2) more").font(.system(size: 11)).foregroundStyle(Siris.ink3)
+                            Text("and \(plants.due.count - 2) more").font(.system(size: 11)).foregroundStyle(Look.ink3)
                         }
                     }
                     Spacer(minLength: 0)
                     WateredButton(ids: plants.due.map(\.id), text: plants.due.count == 1 ? "Watered" : "All watered")
                 }
             } else {
-                Text(needsUpdate).font(.system(size: 12)).foregroundStyle(Siris.ink2)
+                Text(needsUpdate).font(.system(size: 12)).foregroundStyle(Look.ink2)
                 Spacer(minLength: 0)
             }
         }
@@ -456,11 +475,11 @@ struct PlantTile: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Image(systemName: "leaf.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Siris.mint)
-                .shadow(color: Siris.mint.opacity(0.6), radius: 5)
-            Text(plant.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1)
+            Image(systemName: "leaf.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Look.mint)
+                .glow(color: Look.mint.opacity(0.6), radius: 5)
+            Text(plant.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(1)
             Text(plant.late > 0 ? "\(plant.late) day\(plant.late == 1 ? "" : "s") late" : "Today")
-                .font(.system(size: 9, weight: .medium)).foregroundStyle(plant.late > 0 ? Siris.warning : Siris.ink3)
+                .font(.system(size: 9, weight: .medium)).foregroundStyle(plant.late > 0 ? Look.warning : Look.ink3)
             WateredButton(ids: [plant.id], text: "Watered")
         }
         .padding(7)
@@ -476,11 +495,11 @@ struct WateredButton: View {
     var body: some View {
         Button(intent: WaterPlantsIntent(ids: ids)) {
             Label(text, systemImage: "drop.fill")
-                .font(.system(size: 11, weight: .bold)).foregroundStyle(Siris.accentInk).lineLimit(1).minimumScaleFactor(0.7)
+                .font(.system(size: 11, weight: .bold)).foregroundStyle(Look.accentInk).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.vertical, 6).padding(.horizontal, 6)
                 .frame(maxWidth: .infinity)
-                .background(Capsule().fill(LinearGradient(colors: [Siris.accent, Siris.accentStrong], startPoint: .top, endPoint: .bottom)))
-                .shadow(color: Siris.accent.opacity(0.5), radius: 5)
+                .background(Look.pill.fill(LinearGradient(colors: [Look.accent, Look.accentStrong], startPoint: .top, endPoint: .bottom)))
+                .glow(color: Look.accent.opacity(0.5), radius: 5)
         }
         .buttonStyle(.plain)
     }
@@ -518,22 +537,22 @@ struct BinsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             VStack(alignment: .leading, spacing: 5) {
-                Eyebrow(text: "Bins", stale: stale, tint: soon ? Siris.warning : Siris.accent)
+                Eyebrow(text: "Bins", stale: stale, tint: soon ? Look.warning : Look.accent)
                 Spacer(minLength: 0)
                 if let bins, let when {
                     HStack(spacing: 10) {
                         ForEach(bins.kinds, id: \.self) { kind in
                             Image(systemName: "trash.fill").font(.system(size: bins.kinds.count > 2 ? 22 : 30, weight: .semibold))
-                                .foregroundStyle(Self.lid(kind)).shadow(color: Self.lid(kind).opacity(0.6), radius: 7)
+                                .foregroundStyle(Self.lid(kind)).glow(color: Self.lid(kind).opacity(0.6), radius: 7)
                         }
                     }
                     .accessibilityHidden(true)
-                    Text(when).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundStyle(soon ? Siris.warning : Siris.ink)
+                    Text(when).font(Look.figure(17)).foregroundStyle(soon ? Look.warning : Look.ink)
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(bins.text).font(.system(size: 12, weight: .medium)).foregroundStyle(Siris.ink2).lineLimit(2)
+                    Text(bins.text).font(.system(size: 12, weight: .medium)).foregroundStyle(Look.ink2).lineLimit(2)
                 } else {
-                    Image(systemName: "trash").font(.system(size: 28, weight: .semibold)).foregroundStyle(Siris.ink3)
-                    Text("Add your bins in SirisOS to see which go out.").font(.system(size: 12)).foregroundStyle(Siris.ink2)
+                    Image(systemName: "trash").font(.system(size: 28, weight: .semibold)).foregroundStyle(Look.ink3)
+                    Text("Add your bins in SirisOS to see which go out.").font(.system(size: 12)).foregroundStyle(Look.ink2)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -543,11 +562,11 @@ struct BinsView: View {
     /// The lids' usual colours: red, yellow, green, purple.
     static func lid(_ kind: String) -> Color {
         switch kind {
-        case "rubbish": return Siris.critical
-        case "recycling": return Siris.warning
-        case "green": return Siris.mint
-        case "glass": return Siris.brain
-        default: return Siris.accent
+        case "rubbish": return Look.critical
+        case "recycling": return Look.warning
+        case "green": return Look.mint
+        case "glass": return Look.brain
+        default: return Look.accent
         }
     }
 }
@@ -573,12 +592,12 @@ struct QuickActionsView: View {
     }
 
     private let actions = [
-        Action(id: "/talk", name: "Talk", symbol: "waveform", tint: Siris.accent),
-        Action(id: "/capture", name: "Note it", symbol: "square.and.pencil", tint: Siris.mint),
-        Action(id: "/work", name: "Work", symbol: "timer", tint: Siris.brain),
-        Action(id: AppLink.fillUp, name: "Fill-up", symbol: "fuelpump.fill", tint: Siris.warning),
-        Action(id: AppLink.trip, name: "Trip", symbol: "car.fill", tint: Siris.accent),
-        Action(id: AppLink.receipt, name: "Receipt", symbol: "doc.text.viewfinder", tint: Siris.mint),
+        Action(id: "/talk", name: "Talk", symbol: "waveform", tint: Look.accent),
+        Action(id: "/capture", name: "Note it", symbol: "square.and.pencil", tint: Look.mint),
+        Action(id: "/work", name: "Work", symbol: "timer", tint: Look.brain),
+        Action(id: AppLink.fillUp, name: "Fill-up", symbol: "fuelpump.fill", tint: Look.warning),
+        Action(id: AppLink.trip, name: "Trip", symbol: "car.fill", tint: Look.accent),
+        Action(id: AppLink.receipt, name: "Receipt", symbol: "doc.text.viewfinder", tint: Look.mint),
     ]
 
     var body: some View {
@@ -595,8 +614,8 @@ struct QuickActionsView: View {
                 Link(destination: AppLink.url(a.id)) {
                     VStack(spacing: 4) {
                         Image(systemName: a.symbol).font(.system(size: 19, weight: .semibold)).foregroundStyle(a.tint)
-                            .shadow(color: a.tint.opacity(0.6), radius: 5)
-                        Text(a.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1)
+                            .glow(color: a.tint.opacity(0.6), radius: 5)
+                        Text(a.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .glassPanel(radius: 16)

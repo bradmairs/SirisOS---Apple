@@ -114,6 +114,7 @@ struct GlanceProvider: TimelineProvider {
     func placeholder(in context: Context) -> GlanceEntry { .sample }
 
     func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
+        Look.refresh()
         if context.isPreview {
             completion(.sample)
             return
@@ -122,6 +123,7 @@ struct GlanceProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
+        Look.refresh()
         Task {
             let entry = await GlanceLoader.entry()
             let next = Date().addingTimeInterval(entry.problem == nil && !entry.stale ? 30 * 60 : 15 * 60)
@@ -250,7 +252,7 @@ struct TodayLarge: View {
                 }
             }
             if let renewal = glance.renewalLine {
-                Link(destination: AppLink.url("/life")) { Chip(symbol: "calendar.badge.exclamationmark", text: renewal, tint: Siris.warning) }
+                Link(destination: AppLink.url("/life")) { Chip(symbol: "calendar.badge.exclamationmark", text: renewal, tint: Look.warning) }
             }
             Spacer(minLength: 0)
         }
@@ -268,20 +270,20 @@ struct EventHero: View {
         VStack(alignment: .leading, spacing: 2) {
             if let start = glance.eventStart, let title = glance.event?.title {
                 Text(start, style: .time)
-                    .font(.system(size: timeSize, weight: .bold, design: .rounded))
-                    .foregroundStyle(LinearGradient(colors: [Siris.ink, Siris.accent], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .shadow(color: Siris.accent.opacity(0.45), radius: 8)
+                    .font(Look.figure(timeSize))
+                    .foregroundStyle(LinearGradient(colors: [Look.ink, Look.bold ? Look.ink : Look.accent], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .glow(color: Look.accent.opacity(0.45), radius: 8)
                     .minimumScaleFactor(0.7)
                     .lineLimit(1)
-                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(titleLines)
+                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(titleLines)
                 if start > Date() {
                     (Text("in ") + Text(start, style: .relative))
-                        .font(.system(size: 11, weight: .medium)).foregroundStyle(Siris.accent).lineLimit(1)
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(Look.accent).lineLimit(1)
                 }
             } else {
-                Image(systemName: "sparkles").font(.system(size: timeSize * 0.7, weight: .semibold)).foregroundStyle(Siris.mint)
-                    .shadow(color: Siris.mint.opacity(0.5), radius: 8)
-                Text("Clear for the rest of today").font(.system(size: 14, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+                Image(systemName: "sparkles").font(.system(size: timeSize * 0.7, weight: .semibold)).foregroundStyle(Look.mint)
+                    .glow(color: Look.mint.opacity(0.5), radius: 8)
+                Text("Clear for the rest of today").font(.system(size: 14, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(2)
             }
         }
     }
@@ -294,11 +296,11 @@ struct NextTask: View {
         if let tasks = glance.tasks {
             HStack(spacing: 6) {
                 ZStack {
-                    Circle().fill(Siris.accent.opacity(0.16))
-                    Text("\(tasks.count)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(Siris.accent)
+                    Circle().fill(Look.accent.opacity(0.16))
+                    Text("\(tasks.count)").font(Look.figure(11)).foregroundStyle(Look.accent)
                 }
                 .frame(width: 20, height: 20)
-                Text(tasks.next ?? "No tasks left today").font(.system(size: 12)).foregroundStyle(Siris.ink2).lineLimit(1)
+                Text(tasks.next ?? "No tasks left today").font(.system(size: 12)).foregroundStyle(Look.ink2).lineLimit(1)
             }
         }
     }
@@ -312,12 +314,12 @@ struct ReadinessRing: View {
         let score = readiness?.score
         let low = (score ?? 100) < 50
         ZStack {
-            GlowRing(fraction: (score ?? 0) / 100, colors: low ? [Siris.warning.opacity(0.6), Siris.warning] : [Siris.accentStrong, Siris.accent, Siris.mint],
+            GlowRing(fraction: (score ?? 0) / 100, colors: low ? [Look.warning.opacity(0.6), Look.warning] : [Look.accentStrong, Look.accent, Look.mint],
                      lineWidth: 6)
             VStack(spacing: 0) {
                 Text(score.map { String(Int($0.rounded())) } ?? "–")
-                    .font(.system(size: 20, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
-                Text("READY").font(.system(size: 7, weight: .bold)).tracking(1).foregroundStyle(Siris.ink3)
+                    .font(Look.figure(20)).foregroundStyle(Look.ink)
+                Text("READY").font(.system(size: 7, weight: .bold)).tracking(1).foregroundStyle(Look.ink3)
             }
         }
         .frame(width: 62, height: 62)
@@ -333,10 +335,10 @@ struct HabitDots: View {
         if let habits, habits.of > 0 {
             HStack(spacing: size * 0.6) {
                 ForEach(0..<min(habits.of, 7), id: \.self) { i in
-                    Circle()
-                        .fill(i < habits.done ? Siris.mint : Siris.hairline)
-                        .overlay(Circle().stroke(i < habits.done ? Color.clear : Siris.rimHigh.opacity(0.5), lineWidth: 0.5))
-                        .shadow(color: i < habits.done ? Siris.mint.opacity(0.7) : .clear, radius: 3)
+                    Look.dot
+                        .fill(i < habits.done ? Look.mint : Look.hairline)
+                        .overlay(Look.dot.stroke(i < habits.done ? Color.clear : Look.rimHigh.opacity(0.5), lineWidth: 0.5))
+                        .glow(color: i < habits.done ? Look.mint.opacity(0.7) : .clear, radius: 3)
                         .frame(width: size, height: size)
                 }
             }
@@ -453,15 +455,15 @@ struct GoalHero: View {
             ZStack {
                 GlowRing(fraction: goal.fraction, colors: goal.ringColors, lineWidth: 8)
                 VStack(spacing: -1) {
-                    Text(Glance.number(goal.value ?? 0)).font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+                    Text(Glance.number(goal.value ?? 0)).font(Look.figure(22)).foregroundStyle(Look.ink)
                         .minimumScaleFactor(0.6).lineLimit(1)
-                    Text("of \(Glance.number(goal.target ?? 0))").font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink3)
+                    Text("of \(Glance.number(goal.target ?? 0))").font(.system(size: 10, weight: .semibold)).foregroundStyle(Look.ink3)
                 }
                 .padding(.horizontal, 10)
             }
             .frame(width: 76, height: 76)
             .frame(maxWidth: .infinity)
-            Text(goal.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+            Text(goal.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -476,12 +478,12 @@ struct GoalTile: View {
         VStack(spacing: 5) {
             ZStack {
                 GlowRing(fraction: goal.fraction, colors: goal.ringColors, lineWidth: 5)
-                Text("\(Int(goal.percent.rounded()))%").font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(Siris.ink)
+                Text("\(Int(goal.percent.rounded()))%").font(Look.figure(13)).foregroundStyle(Look.ink)
             }
             .frame(width: 50, height: 50)
-            Text(goal.title).font(.system(size: 10, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(2)
+            Text(goal.title).font(.system(size: 10, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(2)
                 .multilineTextAlignment(.center)
-            Text(goal.shortFigure).font(.system(size: 9)).foregroundStyle(goal.isBehind ? Siris.warning : Siris.ink2).lineLimit(1)
+            Text(goal.shortFigure).font(.system(size: 9)).foregroundStyle(goal.isBehind ? Look.warning : Look.ink2).lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
         .padding(.vertical, 8)
@@ -499,9 +501,9 @@ struct GoalBars: View {
             ForEach(goals) { g in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(g.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1)
+                        Text(g.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(1)
                         Spacer(minLength: 6)
-                        Text(g.figure).font(.system(size: 11, weight: .medium)).foregroundStyle(g.isBehind ? Siris.warning : Siris.ink2).lineLimit(1)
+                        Text(g.figure).font(.system(size: 11, weight: .medium)).foregroundStyle(g.isBehind ? Look.warning : Look.ink2).lineLimit(1)
                     }
                     GlowBar(fraction: g.fraction, colors: g.ringColors)
                 }
@@ -511,7 +513,7 @@ struct GoalBars: View {
 }
 
 extension Glance.Goal {
-    var tint: Color { isBehind ? Siris.warning : Siris.mint }
+    var tint: Color { isBehind ? Look.warning : Look.mint }
     /// "4.6 of 5/wk", "9 of 12 books": for a narrow tile.
     var shortFigure: String {
         guard let target else { return Glance.number(value ?? 0) }
@@ -522,7 +524,7 @@ extension Glance.Goal {
         default: return unit.isEmpty ? base : "\(base) \(unit)"
         }
     }
-    var ringColors: [Color] { isBehind ? [Siris.warning.opacity(0.55), Siris.warning] : [Siris.accentStrong, Siris.accent, Siris.mint] }
+    var ringColors: [Color] { isBehind ? [Look.warning.opacity(0.55), Look.warning] : [Look.accentStrong, Look.accent, Look.mint] }
 }
 
 // MARK: - Pieces
@@ -531,14 +533,18 @@ extension Glance.Goal {
 struct Eyebrow: View {
     let text: String
     let stale: Bool
-    var tint: Color = Siris.accent
+    var tint: Color = Look.accent
 
     var body: some View {
         HStack(spacing: 5) {
-            Circle().fill(tint).frame(width: 5, height: 5).shadow(color: tint, radius: 3)
-            Text(text.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundStyle(tint).lineLimit(1)
+            if Look.bold {
+                Slant(lean: 0.4).fill(tint == Look.warning || tint == Look.critical ? tint : Look.accent).frame(width: 9, height: 9)
+            } else {
+                Circle().fill(tint).frame(width: 5, height: 5).glow(color: tint, radius: 3)
+            }
+            Text(text.uppercased()).font(.system(size: 10, weight: .bold)).tracking(1.1).foregroundStyle(Look.bold ? Look.ink : tint).lineLimit(1)
             if stale {
-                Image(systemName: "icloud.slash").font(.system(size: 9, weight: .semibold)).foregroundStyle(Siris.ink3)
+                Image(systemName: "icloud.slash").font(.system(size: 9, weight: .semibold)).foregroundStyle(Look.ink3)
                     .accessibilityLabel("Not up to date: SirisOS couldn't be reached")
             }
         }
@@ -549,17 +555,17 @@ struct Eyebrow: View {
 struct Chip: View {
     let symbol: String
     let text: String
-    var tint: Color = Siris.accent
+    var tint: Color = Look.accent
 
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(tint)
-            Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Siris.ink).lineLimit(1).minimumScaleFactor(0.8)
+            Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Look.ink).lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(Siris.glassFill))
-        .overlay(Capsule().stroke(LinearGradient(colors: [Siris.rimHigh, Siris.rimLow], startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+        .background(Look.pill.fill(Look.glassFill))
+        .overlay(Look.pill.stroke(LinearGradient(colors: [Look.rimHigh, Look.rimLow], startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
     }
 }
 
@@ -572,15 +578,31 @@ struct GlowRing: View {
     var body: some View {
         let f = min(max(fraction, 0), 1)
         ZStack {
-            Circle().stroke(Siris.hairline, lineWidth: lineWidth)
+            Circle().stroke(Look.hairline, lineWidth: lineWidth)
+            if Look.bold { cut(f) } else { glowing(f) }
+        }
+        .padding(lineWidth / 2)
+    }
+
+    /// Bold black: one flat colour with square ends, and a white one's tip lit.
+    @ViewBuilder private func cut(_ f: Double) -> some View {
+        let colour = colors.last ?? Look.accent
+        if f > 0 {
+            Circle().trim(from: 0, to: f).stroke(colour, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt)).rotationEffect(.degrees(-90))
+            if colour == Look.ink {
+                Circle().trim(from: max(0, f - 0.07), to: f).stroke(Look.accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+    }
+
+    private func glowing(_ f: Double) -> some View {
             Circle()
                 .trim(from: 0, to: max(f, 0.001))
                 .stroke(AngularGradient(colors: colors, center: .center, startAngle: .degrees(0), endAngle: .degrees(max(f, 0.01) * 360)),
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: (colors.last ?? Siris.accent).opacity(0.6), radius: lineWidth)
-        }
-        .padding(lineWidth / 2)
+                .glow(color: (colors.last ?? Look.accent).opacity(0.6), radius: lineWidth)
     }
 }
 
@@ -590,13 +612,21 @@ struct GlowBar: View {
     let colors: [Color]
 
     var body: some View {
+        if Look.bold {
+            BoldBar(fraction: fraction, pieces: 24, height: 6, tint: colors.last == Look.warning ? Look.warning : Look.accent)
+        } else {
+            glowing
+        }
+    }
+
+    private var glowing: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Siris.hairline)
+                Capsule().fill(Look.hairline)
                 Capsule()
                     .fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(geo.size.width * min(max(fraction, 0), 1), 5))
-                    .shadow(color: (colors.last ?? Siris.accent).opacity(0.6), radius: 4)
+                    .glow(color: (colors.last ?? Look.accent).opacity(0.6), radius: 4)
             }
         }
         .frame(height: 5)
@@ -605,17 +635,18 @@ struct GlowBar: View {
 
 extension View {
     /// SirisOS's glass: a dark see-through panel with a cyan rim, lit from the top.
-    func glassPanel(radius: CGFloat = 18) -> some View {
-        background(
+    func glassPanel(radius glass: CGFloat = 18) -> some View {
+        let radius = Look.bold ? 3 : glass
+        return background(
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(Siris.glassFill)
+                .fill(Look.glassFill)
                 .overlay(
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(LinearGradient(colors: [Siris.accent.opacity(0.08), .clear], startPoint: .top, endPoint: .center))
+                        .fill(LinearGradient(colors: [Look.accent.opacity(Look.bold ? 0 : 0.08), .clear], startPoint: .top, endPoint: .center))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .stroke(LinearGradient(colors: [Siris.rimHigh, Siris.rimLow], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                        .stroke(LinearGradient(colors: [Look.rimHigh, Look.rimLow], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 )
         )
     }
@@ -651,7 +682,7 @@ struct Problem: View {
         default:
             VStack(alignment: .leading, spacing: 6) {
                 Eyebrow(text: "SirisOS", stale: false)
-                Text(text).font(.footnote).foregroundStyle(Siris.ink2)
+                Text(text).font(.footnote).foregroundStyle(Look.ink2)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -670,6 +701,11 @@ struct WidgetBackdrop: View {
         switch family {
         case .accessoryInline, .accessoryCircular, .accessoryRectangular: Color.clear
         default:
+            if Look.bold { Color.black } else { glass }
+        }
+    }
+
+    private var glass: some View {
             ZStack {
                 Color.black
                 RadialGradient(colors: [Siris.wall2.opacity(0.6), .clear], center: .topLeading, startRadius: 0, endRadius: 260)
@@ -677,6 +713,5 @@ struct WidgetBackdrop: View {
                 RadialGradient(colors: [Siris.wall1.opacity(0.5), .clear], center: .center, startRadius: 0, endRadius: 300)
                 LinearGradient(colors: [.clear, Siris.wall3.opacity(0.7)], startPoint: .top, endPoint: .bottom)
             }
-        }
     }
 }
