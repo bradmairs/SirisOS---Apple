@@ -27,6 +27,8 @@ final class WebShell: NSObject, ObservableObject {
     @Published private(set) var tabs: WebTabs = .none
     /// 0.21.0: SirisOS's own Tasks page was asked for, instead of the app's, until you leave it.
     @Published var fullTasks = false
+    /// 0.26.0: the same for Health.
+    @Published var fullHealth = false
     /// The app draws the tab bar itself where Apple's Liquid Glass is (iOS 26); before that, SirisOS keeps its own.
     static let nativeTabs = SirisGlass.isLiquid
 
@@ -252,6 +254,7 @@ extension WebShell: WKScriptMessageHandlerWithReply {
                 let next = now.tabs.isEmpty ? tabs.signedOut : now
                 if next != tabs { tabs = next }
                 if !next.onTasks { fullTasks = false }
+                if !next.onHealth { fullHealth = false }
             }
             replyHandler(nil, nil)
             return

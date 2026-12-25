@@ -72,6 +72,9 @@ public struct WebTabs: Equatable, Sendable {
         return showing && tabs.indices.contains(active) && tabs[active].to == "/tasks"
     }
 
+    /// 0.26.0: and its own Health screen, for the page itself. Its other tabs ("/health?view=log") stay with SirisOS's.
+    public var onHealth: Bool { path == "/health" }
+
     /// Whether there's a bar to show.
     public var showing: Bool { !hidden && !tabs.isEmpty }
 

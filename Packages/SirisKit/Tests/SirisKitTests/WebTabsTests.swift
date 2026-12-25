@@ -75,4 +75,13 @@ final class WebTabsTests: XCTestCase {
         XCTAssertEqual(argument(WebTabs.tapScript("/brain")), "/brain")
         XCTAssertEqual(argument(WebTabs.tapScript("/x\"); alert(1); (\"")), "/x\"); alert(1); (\"")
     }
+
+    /// 0.26.0: the app's Health is only for the page itself.
+    func testHealthIsOnlyThePageItself() {
+        func on(_ path: String?) -> Bool { WebTabs(tabs: [WebTab(to: "/health", label: "Health")], active: 0, hidden: false, path: path).onHealth }
+        XCTAssertTrue(on("/health"))
+        XCTAssertFalse(on("/health?view=log"))
+        XCTAssertFalse(on("/fitness"))
+        XCTAssertFalse(on(nil), "an older SirisOS keeps its own page")
+    }
 }

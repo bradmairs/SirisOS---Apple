@@ -198,10 +198,11 @@ final class HealthSync: ObservableObject {
 
     /// The last 120 days sent again, once for each `HealthBackfill.round`, a month each sync, so SirisAI works out past
     /// nights by its newest rules (0.19.1: sleep and readiness; 0.24.0: wake-ups, once the server keeps them).
+    /// Then every older night, once (0.26.0).
     private func backfill(now: Date) async throws {
         let key = "health.backfill.\(HealthBackfill.round)"
         let from = defaults.object(forKey: key) as? Date
-        if defaults.bool(forKey: key + ".done") { return }
+        if defaults.bool(forKey: key + ".done") { return try await oldNights(now: now) }
         guard let window = HealthBackfill.next(sentFrom: from, now: now, calendar: calendar) else {
             defaults.set(true, forKey: key + ".done")
             return
@@ -211,7 +212,49 @@ final class HealthSync: ObservableObject {
         defaults.set(window.start, forKey: key)
     }
 
+    /// 0.26.0: the nights before those, a few months each sync, back to the first night Apple Health has.
+    private func oldNights(now: Date) async throws {
+        let key = "health.oldNights"
+        if defaults.bool(forKey: key + ".done") { return }
+        guard let first = try await firstNight() else { return }  // none yet, or not allowed to read it
+        for _ in 0..<OldNights.perSync {
+            guard let window = OldNights.next(sentFrom: defaults.object(forKey: key) as? Date, firstNight: first, now: now, calendar: calendar) else {
+                defaults.set(true, forKey: key + ".done")
+                return
+            }
+            let export = try await readNights(window)
+            if !export.isEmpty { _ = try await api.importHealth(export) }
+            defaults.set(window.start, forKey: key)
+        }
+    }
+
     // MARK: Reading
+
+    /// When the oldest sleep in Apple Health ended.
+    private func firstNight() async throws -> Date? {
+        let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis))],
+                                            sortDescriptors: [SortDescriptor(\.startDate)], limit: 1)
+        return try await query.result(for: store).first?.endDate
+    }
+
+    /// The nights in a window and what bears on them, without workouts or the rest of the day (`OldNights`).
+    private func readNights(_ window: DateInterval) async throws -> HealthExport {
+        var export = HealthExport()
+        export.sleep = try await sleep(in: window)
+        guard !export.sleep.isEmpty else { return export }  // the Watch wasn't worn to bed that month
+        for quantity in Self.quantities where OldNights.metrics.contains(quantity.name) {
+            export.metrics.append(.init(name: quantity.name, units: quantity.units, readings: try await hourly(quantity, in: window)))
+        }
+        export.metrics.append(try await overnightHRV(in: window, sleep: export.sleep))
+        return export
+    }
+
+    private func overnightHRV(in window: DateInterval, sleep: [HealthExport.SleepSegment]) async throws -> HealthExport.Metric {
+        let firstDay = calendar.startOfDay(for: window.start)
+        let nights = OvernightHRV.nights(hrv: try await hrvReadings(in: window), sleep: sleep, calendar: calendar)
+            .filter { $0.date >= firstDay }
+        return .init(name: "hrv_overnight", units: "ms", readings: nights)
+    }
 
     private func read(_ window: DateInterval) async throws -> HealthExport {
         var export = HealthExport()
@@ -224,10 +267,7 @@ final class HealthSync: ObservableObject {
         export.metrics.append(.init(name: "toothbrushing", units: "min", readings: try await minutesByHour(.toothbrushingEvent, in: window)))
         export.sleep = try await sleep(in: window)
         // 0.9.0: the night's HRV from the readings taken asleep, for SirisAI's readiness (SirisAI 4.44).
-        let firstDay = calendar.startOfDay(for: window.start)
-        let nights = OvernightHRV.nights(hrv: try await hrvReadings(in: window), sleep: export.sleep, calendar: calendar)
-            .filter { $0.date >= firstDay }
-        export.metrics.append(.init(name: "hrv_overnight", units: "ms", readings: nights))
+        export.metrics.append(try await overnightHRV(in: window, sleep: export.sleep))
         export.workouts = try await workouts(in: window)
         if #available(iOS 18.0, *) { export.moods = (try? await moods(in: window)) ?? [] }
         return export
@@ -322,10 +362,12 @@ final class HealthSync: ObservableObject {
     /// as the union of them all, as My SETSTRA does (SirisAI 4.52), so overlaps aren't counted twice; keeping only the
     /// staged sources lost a night the Watch half-missed.
     private func sleep(in window: DateInterval) async throws -> [HealthExport.SleepSegment] {
-        let wider = DateInterval(start: window.start.addingTimeInterval(-12 * 3600), end: window.end)
-        return try await categorySamples(.sleepAnalysis, in: wider).compactMap { s in
+        let wider = DateInterval(start: window.start.addingTimeInterval(-12 * 3600), end: window.end.addingTimeInterval(12 * 3600))
+        let segments: [HealthExport.SleepSegment] = try await categorySamples(.sleepAnalysis, in: wider).compactMap { s in
             HealthExport.SleepStage(rawValue: s.value).map { .init(start: s.startDate, end: s.endDate, stage: $0) }
         }
+        let past = window.end <= calendar.startOfDay(for: Date())
+        return HealthExport.nights(segments, from: window.start, until: past ? window.end : nil)
     }
 
     private func workouts(in window: DateInterval) async throws -> [HealthExport.Workout] {

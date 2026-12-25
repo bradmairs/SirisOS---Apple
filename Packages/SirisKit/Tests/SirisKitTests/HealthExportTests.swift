@@ -96,6 +96,42 @@ final class HealthExportTests: XCTestCase {
         XCTAssertEqual(zip(windows, windows.dropFirst()).filter { $0.start != $1.end }.count, 0, "no gaps")
     }
 
+    func testOldNightsGoBackToTheFirstOneAMonthAtATime() {
+        let now = at(6, 15)
+        let first = calendar.date(from: DateComponents(year: 2024, month: 3, day: 9, hour: 6, minute: 40))!
+        var windows: [DateInterval] = []
+        var from: Date? = nil
+        while let w = OldNights.next(sentFrom: from, firstNight: first, now: now, calendar: calendar) {
+            windows.append(w)
+            from = w.start
+            XCTAssertLessThan(windows.count, 100)
+        }
+        XCTAssertEqual(windows.first?.end, at(6, 0))
+        XCTAssertEqual(windows.last?.start, calendar.startOfDay(for: first), "the first night's morning is in")
+        XCTAssertEqual(windows.count, 33)
+        XCTAssertEqual(zip(windows, windows.dropFirst()).filter { $0.start != $1.end }.count, 0, "no gaps")
+        XCTAssertNil(OldNights.next(sentFrom: nil, firstNight: at(6, 6), now: now, calendar: calendar), "only last night: the usual sync has it")
+    }
+
+    func testANapTheAfternoonBeforeIsLeftOutButTheNightIsWhole() {
+        let night: [HealthExport.SleepSegment] = [
+            .init(start: at(5, 22, 30), end: at(5, 22, 45), stage: .inBed),
+            .init(start: at(5, 22, 45), end: at(6, 1, 0), stage: .core),
+            .init(start: at(6, 2, 0), end: at(6, 6, 30), stage: .deep),
+        ]
+        let nap = HealthExport.SleepSegment(start: at(5, 14, 0), end: at(5, 15, 0), stage: .core)
+        let todaysNap = HealthExport.SleepSegment(start: at(6, 14, 0), end: at(6, 14, 30), stage: .core)
+        XCTAssertEqual(HealthExport.nights([nap] + night + [todaysNap], from: at(6, 0)), night + [todaysNap])
+        XCTAssertEqual(HealthExport.nights([nap], from: at(6, 0)), [])
+        XCTAssertEqual(HealthExport.nights([], from: at(6, 0)), [])
+        // Broken off before midnight and back to sleep within two hours: still the one night.
+        let early = HealthExport.SleepSegment(start: at(5, 21, 0), end: at(5, 23, 30), stage: .core)
+        let later = HealthExport.SleepSegment(start: at(6, 1, 0), end: at(6, 6, 0), stage: .core)
+        XCTAssertEqual(HealthExport.nights([early, later], from: at(6, 0)), [early, later])
+        // The day before's window leaves that night to this one, rather than sending its first hours.
+        XCTAssertEqual(HealthExport.nights([nap] + night, from: at(5, 0), until: at(6, 0)), [nap])
+    }
+
     func testTheHistoryWaitsForAServerThatKeepsWakeUps() {
         func result(_ days: [String: [String: Double]]?) -> HealthImportResult { .init(ok: true, days: days, ignored: nil) }
         XCTAssertFalse(HealthBackfill.serverIsReady(result(nil)))

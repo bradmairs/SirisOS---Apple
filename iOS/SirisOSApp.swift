@@ -180,6 +180,9 @@ final class AppModel: ObservableObject {
     /// 0.21.0: the app's own Tasks screen. Kept, so going back to it shows the list straight away.
     lazy var tasks = TasksStore(api: api)
 
+    /// 0.26.0: and its own Health screen, from the last figures kept on the iPhone.
+    lazy var health = HealthStore(api: api)
+
     /// 0.5.0: the SirisGym workout in progress, the same on the Watch and in SirisOS.
     lazy var gymSync = GymSync(api: api, watch: watch, model: self)
 
@@ -300,6 +303,7 @@ final class AppModel: ObservableObject {
     func forget() async {
         await api.forget()
         PageSession.forget()  // 0.13.1
+        health.forget()
         paired = false
         server = ""
     }
@@ -371,6 +375,9 @@ struct RootView: View {
                 NavigationStack { PairView() }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: ShakeToUndo.shaken)) { _ in
+            Task { await ShakeToUndo.shared.shaken(model) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: Notifier.open)) { note in
             if let path = note.object as? String, model.paired {
                 showingNative = false
@@ -432,6 +439,8 @@ extension RootView {
 /// SirisOS, full screen. If it can't be reached, say why, with a way to try again or open the app's own screens.
 struct SirisOSScreen: View {
     @ObservedObject var web: WebShell
+    @EnvironmentObject private var model: AppModel
+    @State private var showingHealth = false
     let showNative: () -> Void
 
     var body: some View {
@@ -453,6 +462,8 @@ struct SirisOSScreen: View {
                     Text("\(why)\n\nAway from home, connect your VPN first.")
                 } actions: {
                     Button("Try again") { Task { await web.load() } }.buttonStyle(SirisButtonStyle()).frame(maxWidth: 260)
+                    // 0.26.0: the last figures are on the iPhone.
+                    if model.health.hasFigures { Button("Your last Health figures") { showingHealth = true } }
                     Button("SETSTRA and settings", action: showNative)
                 }
                 .background(Color.black)
@@ -462,6 +473,7 @@ struct SirisOSScreen: View {
             }
         }
         .task { await web.load() }
+        .sheet(isPresented: $showingHealth) { HealthScreen(store: model.health) }
     }
 }
 
