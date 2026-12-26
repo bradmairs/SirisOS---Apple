@@ -99,8 +99,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             Notifier.shared.start()  // 0.4.0: notifications and background refresh
             GymLiveActivity.shared.install()  // 0.11.0: the Lock Screen's buttons
             WorkLiveActivity.shared.install()  // 0.14.0: Work's timer
+            RemindersSync.shared.start()  // 0.28.0: Apple Reminders
         }
         return true
+    }
+
+    /// 0.28.0: SirisOS woke the app, with nothing to show: a task changed there and is waiting for Reminders.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard userInfo["sync"] as? String == "reminders" else { return .noData }
+        await RemindersSync.shared.syncInBackground()
+        return .newData
     }
 
     /// 0.12.0: the push token, for instant notifications through Apple.
@@ -212,9 +220,11 @@ final class AppModel: ObservableObject {
         await syncWatch()
         if paired { gymSync.start() }
         launching = false
+        await RemindersSync.shared.sync()  // 0.28.0: before the slower ones, as Tasks shows it
         await HealthSync.shared.askForNewTypes()  // 0.15.0
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
+        await RemindersSync.shared.askOnce()  // 0.28.0: after notifications, so iOS asks one thing at a time
         await TrailPhotoSync.shared.syncIfDue(api: api)
         await WorkLiveActivity.shared.refresh()  // 0.14.0
     }
@@ -248,9 +258,11 @@ final class AppModel: ObservableObject {
         guard !launching else { return }  // 0.13.1: start-up is doing all this already
         if paired { await web.renew(); gymSync.start() }
         await flush()
+        await RemindersSync.shared.sync()  // 0.28.0
         await syncWatch()
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
+        await RemindersSync.shared.askOnce()
         await TrailPhotoSync.shared.syncIfDue(api: api)  // 0.10.0
         await WorkLiveActivity.shared.refresh()  // 0.14.0: what's running on Work's timer
     }

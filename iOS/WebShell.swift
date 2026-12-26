@@ -258,6 +258,11 @@ extension WebShell: WKScriptMessageHandlerWithReply {
             replyHandler(nil, nil)
             return
         }
+        if type == "tasks" {  // 0.28.0: a task changed on the page: on to Reminders (SirisOS 12.91)
+            RemindersSync.shared.lookSoon()
+            replyHandler(nil, nil)
+            return
+        }
         if type == "work" {  // 0.14.0: Work's timer changed on the page: the Lock Screen follows
             Task { await WorkLiveActivity.shared.refresh() }
             replyHandler(nil, nil)

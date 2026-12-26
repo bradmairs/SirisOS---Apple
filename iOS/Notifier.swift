@@ -253,11 +253,12 @@ final class Notifier: NSObject, ObservableObject {
 
     // MARK: In the background
 
-    /// iOS's background refresh: notifications, then Apple Health. iOS picks the time (often within the hour).
+    /// iOS's background refresh: notifications, Reminders, then Apple Health. iOS picks the time (often within the hour).
     private func backgroundRefresh(_ task: BGAppRefreshTask) async {
         scheduleRefresh()
         let work = Task { @MainActor in
             await collect()
+            await RemindersSync.shared.sync()  // 0.28.0
             await HealthSync.shared.syncIfDue()
         }
         task.expirationHandler = { work.cancel() }
@@ -296,6 +297,7 @@ extension Notifier: UNUserNotificationCenterDelegate {
             let text = (response as? UNTextInputNotificationResponse)?.userText
             do {
                 let said = try await api.pressNotificationAction(token: token, action: action, text: text)
+                await RemindersSync.shared.syncInBackground()  // 0.28.0: Done here is done in Reminders too
                 // Typed: say what was saved. A reply's answer comes from SirisOS by itself.
                 if text != nil, action != "reply", let said { await Self.say(said, about: content, again: false) }
             } catch {  // 0.27.0: it used to fail without a word. It comes back with its buttons, to try again.

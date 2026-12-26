@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.27.1"
-    CURRENT_PROJECT_VERSION: "52"
+    MARKETING_VERSION: "0.28.0"
+    CURRENT_PROJECT_VERSION: "53"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -40,7 +40,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # 0.13.5: not workout-processing, which App Store Connect refuses for iOS (ITMS-90112). HealthKit starts and
         # keeps the app running for a workout mirrored from the Watch on its own.
-        UIBackgroundModes: [fetch]
+        # 0.28.0: remote-notification, so SirisOS can wake the app to take a task to Reminders.
+        UIBackgroundModes: [fetch, remote-notification]
         BGTaskSchedulerPermittedIdentifiers: [com.bradmairs.sirisos.refresh]
         NSFaceIDUsageDescription: SirisOS can lock itself with Face ID, because your finances, health and home are in it.
         # 0.18.0: a widget's tap opens a page in the app (sirisos://open?path=/tasks).
@@ -61,6 +62,8 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_NSHealthShareUsageDescription: "SirisOS reads your activity, rings, heart rate, sleep, body measurements, food and drink, toothbrushing, State of Mind and workouts from Apple Health and sends them to your own SirisOS server, for readiness, training and SirisAI."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "SirisOS doesn't write to Apple Health from the iPhone; SETSTRA on the Watch saves its workouts."
+        # 0.28.0: Apple Reminders as the task list.
+        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: "SirisOS makes Apple Reminders your one task list: it copies its open tasks into your default list once, shows all your lists in SirisOS on your own server, and ticks, adds and changes reminders when you do it there."
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "SirisOS adds the photos you take on a walk or hike to it in SirisTrail, on your own SirisOS server. It never changes your library."
         INFOPLIST_KEY_NSCameraUsageDescription: "SirisOS photographs receipts and fuel dockets for your car logbook, and plants to work out their watering or what's wrong with them. SirisAI reads them on your own server."
