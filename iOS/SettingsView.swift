@@ -26,6 +26,7 @@ struct SettingsView: View {
                 Section { Text(compatibility).foregroundStyle(.orange) }
             }
             HealthSection()
+            RemindersSection()  // 0.28.0
             TrailPhotosSection()
             NotificationsSection()
             LockSection()

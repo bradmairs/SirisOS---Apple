@@ -253,12 +253,13 @@ final class Notifier: NSObject, ObservableObject {
 
     // MARK: In the background
 
-    /// iOS's background refresh: notifications, then Apple Health. iOS picks the time (often within the hour).
+    /// iOS's background refresh: notifications, Apple Health, then Reminders. iOS picks the time (often within the hour).
     private func backgroundRefresh(_ task: BGAppRefreshTask) async {
         scheduleRefresh()
         let work = Task { @MainActor in
             await collect()
             await HealthSync.shared.syncIfDue()
+            await RemindersSync.shared.sync()  // 0.28.0: last, so it never holds up the others
         }
         task.expirationHandler = { work.cancel() }
         await work.value
@@ -303,6 +304,9 @@ extension Notifier: UNUserNotificationCenterDelegate {
             }
         }
         if let key = info["key"] as? String { await api.openedNotification(key: key) }
+        if token != nil, action != UNNotificationDefaultActionIdentifier {
+            await RemindersSync.shared.syncInBackground()  // 0.28.0: Done here is done in Reminders too
+        }
     }
 
     /// A line back about a notification you answered. `again`: with its buttons.

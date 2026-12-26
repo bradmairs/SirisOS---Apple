@@ -42,6 +42,7 @@
 - [x] Health as the app's own screen, with the last figures offline; shake to undo; every old night of sleep sent (0.26.0, SirisOS 12.64's changes)
 - [x] Taken out again at Brad's request: the app's own Health and Tasks screens. SirisOS's pages show instead (0.26.1)
 - [x] Typed answers in notifications, every set of buttons known beforehand, and opened ones reported (0.27.1, SirisOS 12.89)
+- [x] Apple Reminders as the task list, both ways (0.28.0, SirisOS 12.91)
 - [ ] Time Sensitive notifications, once the app's identifier has the capability (see 0.27.1)
 - [ ] Work's timer on the Watch: what's running, with Switch, Pause and Stop through the iPhone
 - [ ] iPhone: the inbox, notifications (APNs) and the daily brief

@@ -99,8 +99,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             Notifier.shared.start()  // 0.4.0: notifications and background refresh
             GymLiveActivity.shared.install()  // 0.11.0: the Lock Screen's buttons
             WorkLiveActivity.shared.install()  // 0.14.0: Work's timer
+            RemindersSync.shared.start()  // 0.28.0: Apple Reminders
         }
         return true
+    }
+
+    /// 0.28.0: SirisOS woke the app, with nothing to show: a task changed there and is waiting for Reminders.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard userInfo["sync"] as? String == "reminders" else { return .noData }
+        await RemindersSync.shared.syncInBackground()
+        return .newData
     }
 
     /// 0.12.0: the push token, for instant notifications through Apple.
@@ -212,11 +220,13 @@ final class AppModel: ObservableObject {
         await syncWatch()
         if paired { gymSync.start() }
         launching = false
+        Task { await RemindersSync.shared.sync() }  // 0.28.0: beside the others, never holding them up
         await HealthSync.shared.askForNewTypes()  // 0.15.0
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)
         await WorkLiveActivity.shared.refresh()  // 0.14.0
+        await RemindersSync.shared.askOnce()  // 0.28.0: last, so its question holds up nothing
     }
 
     /// 0.8.0: the Watch started a workout and mirrored it here (iOS may have just started the app for it): link up and
@@ -248,11 +258,13 @@ final class AppModel: ObservableObject {
         guard !launching else { return }  // 0.13.1: start-up is doing all this already
         if paired { await web.renew(); gymSync.start() }
         await flush()
+        Task { await RemindersSync.shared.sync() }  // 0.28.0
         await syncWatch()
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)  // 0.10.0
         await WorkLiveActivity.shared.refresh()  // 0.14.0: what's running on Work's timer
+        await RemindersSync.shared.askOnce()
     }
 
     /// Today's SirisGym plan to the Watch, without opening the SirisGym screen (0.2.0).
