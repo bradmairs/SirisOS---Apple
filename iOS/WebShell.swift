@@ -68,6 +68,10 @@ final class WebShell: NSObject, ObservableObject {
         webView.scrollView.minimumZoomScale = 1
         webView.scrollView.maximumZoomScale = 1
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        // 0.28.1: every time the app is in front again, make sure the page is really there.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.checkPage() }
+        }
     }
 
     /// Fixes the page at its own width: `maximum-scale=1, user-scalable=no` on the viewport, added before the web app
@@ -113,6 +117,8 @@ final class WebShell: NSObject, ObservableObject {
     /// Sign in and open SirisOS (again). Safe to call more than once.
     func load() async {
         state = .loading
+        dropped = false
+        retries = 0
         guard let server = await api.credentials?.server else { return }
         self.server = server
         // 0.13.1: the page still has a good session from last time: open it now, and get a new one alongside, instead
@@ -140,7 +146,103 @@ final class WebShell: NSObject, ObservableObject {
     /// Open one of SirisOS's pages ("/inbox", "/act?t=…"), from a notification.
     func open(path: String) {
         guard let server, let url = URL(string: path, relativeTo: server), isSirisOS(url) else { return }
+        dropped = false  // 0.28.1: this page instead of the one that was dropped
+        wanted = url
         webView.load(URLRequest(url: url))
+    }
+
+    // MARK: A page that went (0.28.1)
+
+    /// iOS dropped the page while the app was in the background: open it again once the app is in front.
+    private var dropped = false
+    private var checking = false
+    private var reopens = PageReopens()
+    /// The page being opened, and how many more times to try if it doesn't load (the VPN can take a moment to be back).
+    private var wanted: URL?
+    private var retries = 0
+
+    private enum Seen { case good, empty, notTheApp, gone, silent }
+
+    /// Back in front: a page that was dropped, didn't load, or is there with nothing on it, is opened again.
+    func checkPage() async {
+        guard server != nil, !checking else { return }
+        if dropped { reopen(); return }
+        if case .failed = state { await load(); return }
+        checking = true
+        defer { checking = false }
+        for attempt in 0..<2 {
+            guard state == .ready, !webView.isLoading, UIApplication.shared.applicationState == .active else { return }
+            switch await look() {
+            case .good:
+                return
+            case .gone, .notTheApp:
+                if state == .ready { reopen() }  // WebKit may have said so first, and it's being opened already
+                return
+            case .silent where webView.window?.rootViewController?.presentedViewController != nil:
+                return  // it's waiting for an answer to "Are you sure?"
+            case .empty, .silent:
+                if attempt == 0 { try? await Task.sleep(nanoseconds: 3_000_000_000) }  // it may be drawing: look twice
+            }
+        }
+        guard state == .ready, !webView.isLoading, UIApplication.shared.applicationState == .active else { return }
+        reopen()
+    }
+
+    /// Open the page it was on (or Home, if that wasn't one of SirisOS's screens), saying it's loading until it's there.
+    private func reopen() {
+        dropped = false
+        guard let server else { return }
+        tabs = tabs.hiding
+        guard reopens.allow() else {
+            state = .failed("SirisOS's page keeps closing.")
+            return
+        }
+        state = .loading
+        retries = 3
+        let last = webView.url ?? wanted
+        wanted = last.flatMap { isSirisOS($0) ? $0 : nil } ?? server
+        openWanted()
+        Task { await self.refresh(on: server) }
+    }
+
+    private func openWanted() {
+        guard let wanted else { return }
+        webView.load(URLRequest(url: wanted, timeoutInterval: 20))
+    }
+
+    /// Ask the page how it is. A page that's gone says so with an error, or never answers.
+    private func look() async -> Seen {
+        await withCheckedContinuation { done in
+            let once = Once(done)
+            webView.evaluateJavaScript(PageLook.script) { said, error in
+                if let error {
+                    once.answer((error as? WKError)?.code == .webContentProcessTerminated ? .gone : .silent)
+                    return
+                }
+                switch PageLook(said: said as? String) {
+                case .good: once.answer(.good)
+                case .empty: once.answer(.empty)
+                case .notTheApp: once.answer(.notTheApp)
+                case nil: once.answer(.silent)
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                once.answer(.silent)
+            }
+        }
+    }
+
+    @MainActor
+    private final class Once {
+        private var done: CheckedContinuation<Seen, Never>?
+
+        init(_ done: CheckedContinuation<Seen, Never>) { self.done = done }
+
+        func answer(_ seen: Seen) {
+            done?.resume(returning: seen)
+            done = nil
+        }
     }
 
     /// Run a line of JavaScript in SirisOS's page (0.5.0: live heart rate, "look at the workout now").
@@ -329,6 +431,17 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
         return .cancel
     }
 
+    /// 0.28.1: an answer from the server where a page should be (Health, before SirisOS 12.91.2) is never shown: Home is.
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        guard response.isForMainFrame, let server, let url = response.response.url, isSirisOS(url), url.path.count > 1,
+              PageLook.isAnswer(type: response.response.mimeType ?? "", path: url.path) else {
+            return response.canShowMIMEType ? .allow : .cancel  // as WebKit does by itself
+        }
+        wanted = server
+        Task { self.openWanted() }
+        return .cancel
+    }
+
     /// target="_blank" links: open in Safari (or in place, for SirisOS's own pages).
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -390,6 +503,7 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         state = .ready
+        retries = 0
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false  // 0.16.0: WebKit can turn it back on per page
     }
 
@@ -402,13 +516,32 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
     }
 
     private func failed(_ error: Error) {
-        if (error as NSError).code == NSURLErrorCancelled { return }
-        if state != .ready { state = .failed(error.localizedDescription) }
+        let why = error as NSError
+        if why.code == NSURLErrorCancelled { return }
+        if why.domain == "WebKitErrorDomain", why.code == 102 { return }  // 0.28.1: turned away above, for another page
+        guard state != .ready else {
+            // 0.28.1: the page from before is usually still there. If it isn't, open it again.
+            Task { await self.checkPage() }
+            return
+        }
+        guard retries > 0 else {
+            state = .failed(error.localizedDescription)
+            return
+        }
+        retries -= 1
+        Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if self.state == .loading, !self.webView.isLoading { self.openWanted() }
+        }
     }
 
+    /// iOS dropped the page. 0.28.1: it used to reload straight away and hope; in the background that often failed, and
+    /// left a black screen.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         tabs = tabs.hiding
-        webView.reload()
+        state = .loading
+        dropped = true
+        if UIApplication.shared.applicationState == .active { reopen() }
     }
 }
 
