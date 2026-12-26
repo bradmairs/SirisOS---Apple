@@ -220,13 +220,13 @@ final class AppModel: ObservableObject {
         await syncWatch()
         if paired { gymSync.start() }
         launching = false
-        await RemindersSync.shared.sync()  // 0.28.0: before the slower ones, as Tasks shows it
+        Task { await RemindersSync.shared.sync() }  // 0.28.0: beside the others, never holding them up
         await HealthSync.shared.askForNewTypes()  // 0.15.0
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
-        await RemindersSync.shared.askOnce()  // 0.28.0: after notifications, so iOS asks one thing at a time
         await TrailPhotoSync.shared.syncIfDue(api: api)
         await WorkLiveActivity.shared.refresh()  // 0.14.0
+        await RemindersSync.shared.askOnce()  // 0.28.0: last, so its question holds up nothing
     }
 
     /// 0.8.0: the Watch started a workout and mirrored it here (iOS may have just started the app for it): link up and
@@ -258,13 +258,13 @@ final class AppModel: ObservableObject {
         guard !launching else { return }  // 0.13.1: start-up is doing all this already
         if paired { await web.renew(); gymSync.start() }
         await flush()
-        await RemindersSync.shared.sync()  // 0.28.0
+        Task { await RemindersSync.shared.sync() }  // 0.28.0
         await syncWatch()
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
-        await RemindersSync.shared.askOnce()
         await TrailPhotoSync.shared.syncIfDue(api: api)  // 0.10.0
         await WorkLiveActivity.shared.refresh()  // 0.14.0: what's running on Work's timer
+        await RemindersSync.shared.askOnce()
     }
 
     /// Today's SirisGym plan to the Watch, without opening the SirisGym screen (0.2.0).
