@@ -369,6 +369,8 @@ public enum AppLink {
     /// 0.25.0: the app's own trip and receipt screens, from the Quick actions widget.
     public static let trip = "/app/trip"
     public static let receipt = "/app/receipt"
+    /// 0.29.0: receipts filed from Apple Photos. SirisOS has a page there too, but only the app can delete the photos.
+    public static let photoReceipts = "/life/photo-receipts"
 
     public static func url(_ path: String) -> URL {
         var c = URLComponents()

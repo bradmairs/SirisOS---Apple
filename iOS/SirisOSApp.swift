@@ -55,11 +55,12 @@ enum QuickAction {
     static let receipt = "com.bradmairs.sirisos.receipt"
     static let fuel = "com.bradmairs.sirisos.fuel"  // 0.21.0: a fill-up, from the widget
     static let work = "com.bradmairs.sirisos.work"  // 0.14.0: Work's Now tracker
+    static let photos = "com.bradmairs.sirisos.photo-receipts"  // 0.29.0: from its notification
     static let settings = "com.bradmairs.sirisos.settings"  // 0.20.0: asked for by SirisOS's page, not on the icon
     static let notification = Notification.Name("SirisOSQuickAction")
     /// 0.25.0: the app's own screen a widget's link opens; nil for SirisOS's pages.
     static func widget(_ path: String) -> String? {
-        [AppLink.fillUp: fuel, AppLink.trip: trip, AppLink.receipt: receipt][path]
+        [AppLink.fillUp: fuel, AppLink.trip: trip, AppLink.receipt: receipt, AppLink.photoReceipts: photos][path]
     }
     @MainActor static var pending: String?
 
@@ -82,6 +83,7 @@ enum QuickAction {
         case trip: return .trip
         case receipt: return .receipt
         case fuel: return .fuel
+        case photos: return .photos
         default: return nil
         }
     }
@@ -100,6 +102,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             GymLiveActivity.shared.install()  // 0.11.0: the Lock Screen's buttons
             WorkLiveActivity.shared.install()  // 0.14.0: Work's timer
             RemindersSync.shared.start()  // 0.28.0: Apple Reminders
+            PhotoReceiptsSync.shared.start()  // 0.29.0: its nightly look, registered before launch ends
         }
         return true
     }
@@ -225,6 +228,7 @@ final class AppModel: ObservableObject {
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)
+        Task { await PhotoReceiptsSync.shared.syncIfDue() }  // 0.29.0: slow, so beside the others
         await WorkLiveActivity.shared.refresh()  // 0.14.0
         await RemindersSync.shared.askOnce()  // 0.28.0: last, so its question holds up nothing
     }
@@ -263,6 +267,7 @@ final class AppModel: ObservableObject {
         await HealthSync.shared.syncIfDue()
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)  // 0.10.0
+        Task { await PhotoReceiptsSync.shared.syncIfDue() }  // 0.29.0
         await WorkLiveActivity.shared.refresh()  // 0.14.0: what's running on Work's timer
         await RemindersSync.shared.askOnce()
     }
@@ -374,6 +379,7 @@ struct RootView: View {
                             case .trip: CarTripView()
                             case .receipt: CarReceiptView(openCamera: true)
                             case .fuel: FuelFillView()
+                            case .photos: PhotoReceiptsView(askStraightAway: true)
                             }
                         }
                     }
@@ -386,6 +392,7 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: Notifier.open)) { note in
             if let path = note.object as? String, model.paired {
+                if path == AppLink.photoReceipts { show(QuickAction.photos); return }  // 0.29.0: only the app can delete photos
                 showingNative = false
                 model.showingLive = false
                 model.web.open(path: path)

@@ -72,6 +72,21 @@ struct CarReceiptIntent: AppIntent {
     }
 }
 
+/// 0.29.0: the first step of the Shortcut that deletes filed receipts with no tap: look for new ones, and put the photos
+/// that may go in the album. It throws when it can't be sure, which stops the Shortcut before it deletes anything.
+struct CheckPhotoReceiptsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Check Receipts from Photos"
+    static let description = IntentDescription("Sends new receipts in your photos to SirisOS, and puts the photos of the ones it has safely filed in the album Filed by SirisOS.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let receipts = PhotoReceiptsSync.shared
+        guard receipts.useAlbum else { throw PhotoReceiptsSync.Problem.off }
+        try await receipts.sync(until: Date().addingTimeInterval(12))  // iOS gives this about half a minute
+        return .result()
+    }
+}
+
 /// 0.14.0: Work's Now tracker (SirisOS 12.37) from Siri, without opening the app. "Switch task" asks what to: a
 /// codeword ("pump"), a job code or what it is. What was running is written down at that minute.
 struct SwitchWorkTaskIntent: AppIntent {
