@@ -28,6 +28,7 @@ struct SettingsView: View {
             HealthSection()
             RemindersSection()  // 0.28.0
             TrailPhotosSection()
+            PhotoReceiptsSection()  // 0.29.0
             NotificationsSection()
             LockSection()
             WidgetsSection()
