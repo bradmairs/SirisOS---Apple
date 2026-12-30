@@ -463,6 +463,7 @@ struct SirisOSScreen: View {
             } else {
                 WebHost(shell: web).ignoresSafeArea()
             }
+            if WebShell.nativeTabs { GlassTopBar(web: web) }  // 0.30.0
             switch web.state {
             case .loading:
                 ProgressView().tint(.white)

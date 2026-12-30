@@ -25,6 +25,8 @@ final class WebShell: NSObject, ObservableObject {
     var onGymChange: (() -> Void)?
     /// 0.17.0: SirisOS's tabs, for the app's own Liquid Glass bar (SirisOS 12.47). `.none` until the page sends them.
     @Published private(set) var tabs: WebTabs = .none
+    /// 0.30.0: SirisOS's top buttons, for the app's own Liquid Glass ones. `.none` until the page sends them.
+    @Published private(set) var top: WebTop = .none
     /// The app draws the tab bar itself where Apple's Liquid Glass is (iOS 26); before that, SirisOS keeps its own.
     static let nativeTabs = SirisGlass.isLiquid
 
@@ -93,16 +95,27 @@ final class WebShell: NSObject, ObservableObject {
     /// 0.17.0: before SirisOS runs, tell it the app draws the tab bar, so it never shows its own first.
     static let announceTabs = WKUserScript(source: WebTabs.announce, injectionTime: .atDocumentStart, forMainFrameOnly: true)
 
-    /// The scripts every page gets: no zoom (0.16.0), and the tab bar's flag (0.17.0).
+    /// 0.30.0: and the top bar's buttons.
+    static let announceTop = WKUserScript(source: WebTop.announce, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+
+    /// The scripts every page gets: no zoom (0.16.0), and the flags for the tab bar (0.17.0) and top buttons (0.30.0).
     private func addBaseScripts(to controller: WKUserContentController) {
         controller.addUserScript(Self.noZoom)
-        if Self.nativeTabs { controller.addUserScript(Self.announceTabs) }
+        if Self.nativeTabs {
+            controller.addUserScript(Self.announceTabs)
+            controller.addUserScript(Self.announceTop)
+        }
     }
 
     /// 0.17.0: a tab tapped on the app's bar. The lens moves at once; the page opens the screen and confirms.
     func tap(_ to: String) {
         tabs = tabs.choosing(to)
         run(WebTabs.tapScript(to))
+    }
+
+    /// 0.30.0: a top button tapped: the page presses its own.
+    func tapTop(_ id: String) {
+        run(WebTop.tapScript(id))
     }
 
     private var overscroll: NSKeyValueObservation?
@@ -193,6 +206,7 @@ final class WebShell: NSObject, ObservableObject {
         dropped = false
         guard let server else { return }
         tabs = tabs.hiding
+        top = top.hiding
         guard reopens.allow() else {
             state = .failed("SirisOS's page keeps closing.")
             return
@@ -355,6 +369,11 @@ extension WebShell: WKScriptMessageHandlerWithReply {
             replyHandler(nil, nil)
             return
         }
+        if type == "top" {  // 0.30.0: SirisOS's top buttons changed
+            if Self.nativeTabs, let now = WebTop(message: body), now != top { top = now }
+            replyHandler(nil, nil)
+            return
+        }
         if type == "gym" {
             onGymChange?()
             replyHandler(nil, nil)
@@ -499,6 +518,7 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
     /// 0.17.0: a new page (a reload, a notification's link) sends its own tabs; until then, no bar.
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         tabs = tabs.hiding  // 0.17.1: hidden, not gone, so the tabs don't come down and go back up
+        top = top.hiding
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -539,6 +559,7 @@ extension WebShell: WKNavigationDelegate, WKUIDelegate {
     /// left a black screen.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         tabs = tabs.hiding
+        top = top.hiding
         state = .loading
         dropped = true
         if UIApplication.shared.applicationState == .active { reopen() }
