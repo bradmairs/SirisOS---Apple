@@ -13,6 +13,8 @@ public struct WebTab: Equatable, Identifiable, Sendable {
     /// Why there's a dot on it ("2 waiting in the brain"), or nil.
     public let badge: String?
     public var id: String { to }
+    /// 0.29.2: SirisAI's own tab, which shows the Siris star rather than a symbol.
+    public var isSirisAI: Bool { to == "/assistant" }
 
     public init(to: String, label: String, symbol: String = WebTabs.fallbackSymbol, badge: String? = nil) {
         self.to = to

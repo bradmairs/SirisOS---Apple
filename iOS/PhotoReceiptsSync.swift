@@ -299,52 +299,61 @@ final class PhotoReceiptsSync: ObservableObject {
     }
 }
 
-/// The receipts filed from Photos whose photos may go. The morning's notification opens it and asks iOS straight away.
+/// The morning's notification opens the photos to delete in a sheet of their own, and asks iOS straight away.
 struct PhotoReceiptsView: View {
     @Environment(\.dismiss) private var dismiss
+    var askStraightAway = false
+
+    var body: some View {
+        NavigationStack {
+            PhotoReceiptsList(askStraightAway: askStraightAway)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
+/// The receipts filed from Photos whose photos may go: a page in Settings, or in the notification's sheet.
+struct PhotoReceiptsList: View {
     @ObservedObject var receipts = PhotoReceiptsSync.shared
     var askStraightAway = false
     @State private var loading = true
 
     var body: some View {
-        NavigationStack {
-            List {
-                if !receipts.enabled {
-                    Text("Turn on Receipts from Photos in the app's Settings.")
-                } else if loading {
-                    HStack { ProgressView(); Text("Checking what's safely filed…").foregroundStyle(.secondary) }
+        List {
+            if !receipts.enabled {
+                Text("Turn on Receipts from Photos in the app's Settings.")
+            } else if loading {
+                HStack { ProgressView(); Text("Checking what's safely filed…").foregroundStyle(.secondary) }
+            } else {
+                if receipts.ready.isEmpty {
+                    Text(receipts.waiting > 0 ? "SirisAI is still reading \(receipts.waiting). Come back in a while." : "No photos to delete.")
                 } else {
-                    if receipts.ready.isEmpty {
-                        Text(receipts.waiting > 0 ? "SirisAI is still reading \(receipts.waiting). Come back in a while." : "No photos to delete.")
-                    } else {
-                        Section {
-                            ForEach(receipts.ready) { photo in
-                                HStack(spacing: 12) {
-                                    PhotoThumb(apple: photo.apple)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(photo.title)
-                                        Text(photo.place).font(.footnote).foregroundStyle(.secondary)
-                                    }
+                    Section {
+                        ForEach(receipts.ready) { photo in
+                            HStack(spacing: 12) {
+                                PhotoThumb(apple: photo.apple)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(photo.title)
+                                    Text(photo.place).font(.footnote).foregroundStyle(.secondary)
                                 }
-                                .swipeActions { Button("Keep photo") { Task { await receipts.keep(photo) } } }
                             }
-                        } footer: {
-                            Text("Each is filed, and its picture is kept with it. Swipe one to keep its photo.")
+                            .swipeActions { Button("Keep photo") { Task { await receipts.keep(photo) } } }
                         }
-                        Section {
-                            Button("Delete \(receipts.ready.count) photo\(receipts.ready.count == 1 ? "" : "s")", role: .destructive) {
-                                Task { await receipts.deleteReady() }
-                            }
-                            .disabled(receipts.working)
-                        }
+                    } footer: {
+                        Text("Each is filed, and its picture is kept with it. Swipe one to keep its photo.")
                     }
-                    if let result = receipts.lastResult { Text(result).font(.footnote).foregroundStyle(.secondary) }
+                    Section {
+                        Button("Delete \(receipts.ready.count) photo\(receipts.ready.count == 1 ? "" : "s")", role: .destructive) {
+                            Task { await receipts.deleteReady() }
+                        }
+                        .disabled(receipts.working)
+                    }
                 }
+                if let result = receipts.lastResult { Text(result).font(.footnote).foregroundStyle(.secondary) }
             }
-            .navigationTitle("Receipts from Photos")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .navigationTitle("Receipts from Photos")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             if receipts.enabled { _ = try? await receipts.refresh() }
             loading = false
@@ -378,7 +387,6 @@ private struct PhotoThumb: View {
 /// Settings: receipts from Apple Photos (0.29.0).
 struct PhotoReceiptsSection: View {
     @ObservedObject var receipts = PhotoReceiptsSync.shared
-    @State private var showing = false
 
     var body: some View {
         Section {
@@ -388,7 +396,9 @@ struct PhotoReceiptsSection: View {
             if let result = receipts.lastResult { Text(result).font(.footnote).foregroundStyle(.secondary) }
             if receipts.enabled {
                 Button(receipts.working ? "Looking…" : "Look now") { Task { await receipts.runNow() } }.disabled(receipts.working)
-                Button("Photos to delete") { showing = true }
+                // 0.29.1: a page, not a sheet. The sheet closed as soon as its list had loaded, and took Settings with
+                // it: most likely because a sheet on a Section is put on each of its rows, and they fought over it.
+                NavigationLink("Photos to delete") { PhotoReceiptsList() }
                 Toggle("Delete with a Shortcut, no tap", isOn: Binding(get: { receipts.useAlbum }, set: { receipts.setAlbum($0) }))
                 if receipts.useAlbum {
                     Text("""
@@ -404,6 +414,5 @@ struct PhotoReceiptsSection: View {
         } footer: {
             Text("Each night while your iPhone charges, it reads the writing in recent photos on the phone, and sends the ones that look like receipts to your SirisOS to file. Screenshots, favourites and photos with faces are left alone. A photo can only be deleted once SirisOS has checked its entry and picture are there.")
         }
-        .sheet(isPresented: $showing) { PhotoReceiptsView() }
     }
 }
