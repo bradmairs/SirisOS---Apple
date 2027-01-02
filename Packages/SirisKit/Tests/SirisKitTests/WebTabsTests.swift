@@ -86,4 +86,9 @@ final class WebTabsTests: XCTestCase {
         XCTAssertEqual(page.choosing("/tasks").path, "/tasks")
         XCTAssertNil(WebTabs(message: ["type": "tabs", "tabs": tabs, "active": 1])!.path, "an older SirisOS doesn't say")
     }
+
+    func testOnlySirisAIsTabHasTheStar() {
+        let bar = ["/", "/assistant", "/brain", "/brief", "/home"].map { WebTab(to: $0, label: "x", symbol: "sparkles") }
+        XCTAssertEqual(bar.filter(\.isSirisAI).map(\.to), ["/assistant"])
+    }
 }

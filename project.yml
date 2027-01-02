@@ -9,8 +9,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.29.0"
-    CURRENT_PROJECT_VERSION: "55"
+    MARKETING_VERSION: "0.31.0"
+    CURRENT_PROJECT_VERSION: "59"
     SWIFT_VERSION: "5.0"
     # Your Apple Developer Team ID (developer.apple.com → Membership). Not a secret.
     DEVELOPMENT_TEAM: "8AG49S8DFT"
@@ -118,25 +118,60 @@ targets:
     dependencies:
       - package: SirisKit
       - sdk: HealthKit.framework
+      - target: SirisWatchFace  # 0.31.0: SirisOS on the watch face
     info:
       path: Watch/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: SETSTRA
+        CFBundleDisplayName: SirisOS  # 0.31.0: it was SETSTRA, when workouts were all it did
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.bradmairs.sirisos
         WKRunsIndependentlyOfCompanionApp: false
         WKBackgroundModes: [workout-processing]
+        # 0.31.0: a tap on the watch face opens its page (sirisos-watch://habits).
+        CFBundleURLTypes:
+          - CFBundleURLName: com.bradmairs.sirisos.watchkitapp
+            CFBundleURLSchemes: [sirisos-watch]
+        SirisKeychainGroup: "$(AppIdentifierPrefix)com.bradmairs.sirisos.wrist"
         NSHealthShareUsageDescription: SETSTRA reads your heart rate during a workout to show it live and line it up with each set.
         NSHealthUpdateUsageDescription: SETSTRA saves each workout to Health, so it counts towards your rings.
     entitlements:
       path: Watch/SirisGymWatch.entitlements
       properties:
         com.apple.developer.healthkit: true
+        # 0.31.0: the last numbers, shared with the watch face. Any group under the team's prefix is in every profile.
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.bradmairs.sirisos.wrist"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+  SirisWatchFace:
+    # 0.31.0: readiness, battery, strain and habits left, on the watch face and in the Smart Stack.
+    type: app-extension
+    platform: watchOS
+    sources: [WatchFace]
+    dependencies:
+      - package: SirisKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: WatchFace/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: SirisOS
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        SirisKeychainGroup: "$(AppIdentifierPrefix)com.bradmairs.sirisos.wrist"
+    entitlements:
+      path: WatchFace/SirisWatchFace.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.bradmairs.sirisos.wrist"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bradmairs.sirisos.watchkitapp.face
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES
 schemes:

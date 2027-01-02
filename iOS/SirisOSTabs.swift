@@ -18,7 +18,7 @@ struct SirisOSTabs: View {
                 WebHost(shell: web, active: selected == tab.to)
                     .ignoresSafeArea()
                     .tag(tab.to)
-                    .tabItem { Label(tab.label, systemImage: Self.symbol(tab.symbol)) }
+                    .tabItem { Self.label(tab) }
                     // Out of the way in a workout and under the page's sheets, dialogs and menu.
                     .toolbar(web.tabs.hidden ? .hidden : .visible, for: .tabBar)
             }
@@ -43,6 +43,16 @@ struct SirisOSTabs: View {
             selected = now.tabs[now.active].to
         } else if !now.tabs.contains(where: { $0.to == selected }), let first = now.tabs.first {
             selected = first.to
+        }
+    }
+
+    /// 0.29.2: SirisAI's tab has its own mark, the Siris star, in its own colours as on SirisOS's web bar. Every other tab
+    /// keeps the symbol the page chose.
+    @ViewBuilder static func label(_ tab: WebTab) -> some View {
+        if tab.isSirisAI {
+            Label { Text(tab.label) } icon: { Image("SirisStar").renderingMode(.original) }
+        } else {
+            Label(tab.label, systemImage: symbol(tab.symbol))
         }
     }
 

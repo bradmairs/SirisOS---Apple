@@ -16,7 +16,8 @@ all goes well (see [docs/roadmap.md](docs/roadmap.md)).
 
 - **Packages/SirisKit**: the shared Swift package. It has the API client, pairing, SirisGym's models, the workout logic and the outbox. It's unit tested with `swift test`.
 - **iOS/**: the iPhone app. Its screens are pairing, today's SirisGym plan and Settings.
-- **Watch/**: the SirisGym Watch app. It starts a HealthKit strength workout, logs sets (weight on the Digital Crown), runs the rest timer with a haptic, and sends the finished workout to the iPhone.
+- **Watch/**: the Watch app. 0.31.0: SirisOS's home screen, habits, water, last night's tags and Ask SirisAI (`WristViews.swift`, `WristModel.swift`), with the SirisGym workout under Workout. It starts a HealthKit strength workout, logs sets (weight on the Digital Crown), runs the rest timer with a haptic, and sends the finished workout to the iPhone.
+- **WatchFace/**: SirisOS on the watch face (0.31.0). It draws what the Watch app last kept in their shared Keychain group.
 
 The **Watch never talks to the server**. The iPhone sends it today's plan, and the Watch hands back
 the finished workout. So the Watch needs no key, and a workout logged with no signal is never lost:

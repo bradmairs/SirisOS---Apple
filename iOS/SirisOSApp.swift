@@ -32,6 +32,7 @@ struct SirisOSApp: App {
                         Notifier.shared.scheduleRefresh()
                         // 0.18.0: what changed in the app (a tick, a task) shows in the widgets once you leave it.
                         WidgetCenter.shared.reloadAllTimelines()
+                        Task { await WristSync.shared.leaving() }  // 0.31.0: and on the Watch
                     }
                 }
                 .onOpenURL { url in
@@ -103,6 +104,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             WorkLiveActivity.shared.install()  // 0.14.0: Work's timer
             RemindersSync.shared.start()  // 0.28.0: Apple Reminders
             PhotoReceiptsSync.shared.start()  // 0.29.0: its nightly look, registered before launch ends
+            AppModel.shared.watch.activate()  // 0.31.0: iOS can start the app in the background for the Watch
         }
         return true
     }
@@ -226,6 +228,7 @@ final class AppModel: ObservableObject {
         Task { await RemindersSync.shared.sync() }  // 0.28.0: beside the others, never holding them up
         await HealthSync.shared.askForNewTypes()  // 0.15.0
         await HealthSync.shared.syncIfDue()
+        await WristSync.shared.push()  // 0.31.0
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)
         Task { await PhotoReceiptsSync.shared.syncIfDue() }  // 0.29.0: slow, so beside the others
@@ -265,6 +268,7 @@ final class AppModel: ObservableObject {
         Task { await RemindersSync.shared.sync() }  // 0.28.0
         await syncWatch()
         await HealthSync.shared.syncIfDue()
+        await WristSync.shared.push()  // 0.31.0
         await Notifier.shared.cameBack()
         await TrailPhotoSync.shared.syncIfDue(api: api)  // 0.10.0
         Task { await PhotoReceiptsSync.shared.syncIfDue() }  // 0.29.0

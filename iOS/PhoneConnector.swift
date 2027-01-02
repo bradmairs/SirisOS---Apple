@@ -18,8 +18,11 @@ final class PhoneConnector: NSObject, WCSessionDelegate {
     }
 
     func send(plan: GymPlan?, unit: String) {
-        var context: [String: Any] = [WatchMessage.unitKey: unit, "sentAt": Date().timeIntervalSince1970]
-        if let plan, let data = WatchMessage.encode(plan) { context[WatchMessage.planKey] = data }
+        // 0.31.0: the plan and SirisOS's face share the one context, so each keeps the other's part.
+        var context = WCSession.isSupported() ? WCSession.default.applicationContext : [:]
+        context[WatchMessage.unitKey] = unit
+        context["sentAt"] = Date().timeIntervalSince1970
+        context[WatchMessage.planKey] = plan.flatMap { WatchMessage.encode($0) }
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else {
             waitingContext = context
             return
@@ -42,7 +45,10 @@ final class PhoneConnector: NSObject, WCSessionDelegate {
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         if activationState == .activated, let context = waitingContext {
             waitingContext = nil
-            try? session.updateApplicationContext(context)
+            var all = session.applicationContext
+            if context[WatchMessage.planKey] == nil { all[WatchMessage.planKey] = nil }  // no plan today
+            all.merge(context) { _, new in new }
+            try? session.updateApplicationContext(all)
         }
     }
 
@@ -52,11 +58,32 @@ final class PhoneConnector: NSObject, WCSessionDelegate {
         session.activate()  // the Watch was swapped: talk to the new one
     }
 
+    /// 0.31.0: SirisOS's numbers for the Watch. `redraw` also wakes the watch face, which watchOS allows 50 times a day.
+    func sendWrist(_ message: [String: Any], redraw: Bool) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        var context = WCSession.default.applicationContext
+        context.merge(message) { _, new in new }
+        context["sentAt"] = Date().timeIntervalSince1970
+        try? WCSession.default.updateApplicationContext(context)
+        if redraw, WCSession.default.isComplicationEnabled, WCSession.default.remainingComplicationUserInfoTransfers > 0 {
+            WCSession.default.transferCurrentComplicationUserInfo(message)
+        }
+    }
+
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         onLive?(message)
     }
 
+    /// 0.31.0: the Watch's screens ask for something and wait for the answer.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
+        Task { @MainActor in WristSync.shared.handle(message, reply: replyHandler) }
+    }
+
     func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        if let tap = WatchMessage.decode(WristTap.self, userInfo[WatchMessage.wristTapKey]) {  // 0.31.0
+            Task { @MainActor in WristSync.shared.queued(tap) }
+            return
+        }
         guard let workout = WatchMessage.decode(GymSession.self, userInfo[WatchMessage.sessionKey]) else { return }
         onSession?(workout)
     }

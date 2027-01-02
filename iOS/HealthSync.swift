@@ -170,6 +170,7 @@ final class HealthSync: ObservableObject {
         if let lastSynced, Date().timeIntervalSince(lastSynced) < 15 * 60 { return }
         let task = UIApplication.shared.beginBackgroundTask(withName: "Health to SirisOS")
         await sync()
+        await WristSync.shared.push()  // 0.31.0: readiness, battery and strain may have moved
         UIApplication.shared.endBackgroundTask(task)
     }
 

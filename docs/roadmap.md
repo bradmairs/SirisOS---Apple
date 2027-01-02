@@ -18,7 +18,8 @@
 - [ ] Watch: warm-up sets, supersets, swaps and the exercise's cues; "how many more could you have done?"
 - [ ] Watch: recover a workout after the app is killed (HealthKit workout recovery)
 - [ ] Watch: an empty workout (pick exercises on the Watch)
-- [ ] Watch: complications and a Smart Stack widget (next workout, rest left)
+- [x] Watch: SirisOS on the watch face and in the Smart Stack, quick logging (habits, water, last night's tags) and Ask SirisAI (0.31.0, SirisOS 12.111)
+- [ ] Watch: workout complications (next workout, rest left)
 - [ ] iPhone: after a workout, the summary, records and how it felt
 - [ ] iPhone: State of Mind (iOS 18) and workout routes to SirisTrail, from Health
 - [x] iPhone: SirisGym live from the Watch (heart rate, sets, rest), SirisOS look, native notifications, Face ID lock (0.4.0, SirisOS 12.25)
@@ -43,6 +44,8 @@
 - [x] Taken out again at Brad's request: the app's own Health and Tasks screens. SirisOS's pages show instead (0.26.1)
 - [x] Typed answers in notifications, every set of buttons known beforehand, and opened ones reported (0.27.1, SirisOS 12.89)
 - [x] Apple Reminders as the task list, both ways (0.28.0, SirisOS 12.91)
+- [x] Photos to delete stays open in Settings (0.29.1)
+- [x] The Siris star on SirisAI's tab (0.29.2, SirisOS 12.104)
 - [x] Receipts found in Apple Photos each night, filed by SirisOS, and their photos deleted once safely in (0.29.0, SirisOS 12.97)
 - [x] A page iOS dropped in the background always comes back (0.28.1, SirisOS 12.91.2)
 - [ ] Time Sensitive notifications, once the app's identifier has the capability (see 0.27.1)
