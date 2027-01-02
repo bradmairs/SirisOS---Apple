@@ -259,6 +259,7 @@ final class Notifier: NSObject, ObservableObject {
         let work = Task { @MainActor in
             await collect()
             await HealthSync.shared.syncIfDue()
+            await WristSync.shared.push()  // 0.31.0: the watch face
             await RemindersSync.shared.sync()  // 0.28.0: last, so it never holds up the others
         }
         task.expirationHandler = { work.cancel() }

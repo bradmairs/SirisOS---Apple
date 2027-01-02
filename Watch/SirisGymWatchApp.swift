@@ -1,6 +1,7 @@
 import Combine
 import HealthKit
 import SwiftUI
+import WatchConnectivity
 import WatchKit
 import SirisKit
 
@@ -8,6 +9,24 @@ import SirisKit
 struct SirisGymWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchDelegate.self) private var delegate
     @StateObject private var model = WatchModel.shared
+    @StateObject private var wrist = WristModel.shared
+    @Environment(\.scenePhase) private var phase
+
+    /// 0.31.0: SirisOS's home screen, with its pages on top. A workout takes the whole screen, wherever you were.
+    private var screen: some View {
+        NavigationStack(path: $wrist.path) {
+            WatchRootView().navigationDestination(for: WristPage.self) { WristPageView(page: $0) }
+        }
+        .environmentObject(model)
+        .environmentObject(wrist)
+        .onChange(of: model.workout?.id) { _, id in if id != nil { wrist.path = [] } }
+        .onChange(of: phase, initial: true) { _, now in
+            if now == .active { Task { await wrist.refresh() } }
+        }
+        .onOpenURL { url in  // a tap on the watch face
+            if model.workout == nil { wrist.path = WristPage(url).map { [$0] } ?? [] }
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -15,11 +34,10 @@ struct SirisGymWatchApp: App {
             if ProcessInfo.processInfo.arguments.contains("-RestPreview") {
                 RestPreview().environmentObject(model)   // 0.12.1: the rest screen on its own, to check its layout in the simulator
             } else {
-                NavigationStack { WatchRootView() }.environmentObject(model)
+                screen
             }
             #else
-            NavigationStack { WatchRootView() }
-                .environmentObject(model)
+            screen
             #endif
         }
     }
@@ -27,6 +45,28 @@ struct SirisGymWatchApp: App {
 
 /// 0.5.0: the iPhone starts SirisGym on the Watch when a workout is started on the phone.
 final class WatchDelegate: NSObject, WKApplicationDelegate {
+    /// 0.31.0: watchOS can start the app in the background with new numbers for the watch face: be listening.
+    func applicationDidFinishLaunching() {
+        MainActor.assumeIsolated { _ = WatchModel.shared }
+    }
+
+    /// 0.31.0: what the iPhone sent arrives through WatchConnectivity; give it a moment to land, then say we're done.
+    func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
+        for task in backgroundTasks {
+            guard task is WKWatchConnectivityRefreshBackgroundTask else {
+                task.setTaskCompletedWithSnapshot(false)
+                continue
+            }
+            Task { @MainActor in
+                for _ in 0..<20 where WCSession.default.activationState != .activated || WCSession.default.hasContentPending {
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                task.setTaskCompletedWithSnapshot(false)
+            }
+        }
+    }
+
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in await WatchModel.shared.startFromPhone() }
     }
@@ -77,6 +117,10 @@ final class WatchModel: ObservableObject {
         connector.onRemote = { [weak self] message in
             let copy = message
             Task { @MainActor in await self?.receiveRemote(copy) }
+        }
+        connector.onWrist = { message in  // 0.31.0
+            let copy = message  // property-list values only
+            Task { @MainActor in WristModel.shared.received(copy) }
         }
         connector.activate()
         if workout != nil { Task { await recoverWorkout() } }  // the app was closed mid-workout

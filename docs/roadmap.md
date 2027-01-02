@@ -18,7 +18,8 @@
 - [ ] Watch: warm-up sets, supersets, swaps and the exercise's cues; "how many more could you have done?"
 - [ ] Watch: recover a workout after the app is killed (HealthKit workout recovery)
 - [ ] Watch: an empty workout (pick exercises on the Watch)
-- [ ] Watch: complications and a Smart Stack widget (next workout, rest left)
+- [x] Watch: SirisOS on the watch face and in the Smart Stack, quick logging (habits, water, last night's tags) and Ask SirisAI (0.31.0, SirisOS 12.111)
+- [ ] Watch: workout complications (next workout, rest left)
 - [ ] iPhone: after a workout, the summary, records and how it felt
 - [ ] iPhone: State of Mind (iOS 18) and workout routes to SirisTrail, from Health
 - [x] iPhone: SirisGym live from the Watch (heart rate, sets, rest), SirisOS look, native notifications, Face ID lock (0.4.0, SirisOS 12.25)

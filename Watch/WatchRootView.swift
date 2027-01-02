@@ -2,7 +2,7 @@ import HealthKit
 import SwiftUI
 import SirisKit
 
-/// Today's plan and Start, the workout while it runs, or what was just finished.
+/// SirisOS's home screen (0.31.0), the workout while it runs, or what was just finished. Today's plan and Start have a page.
 struct WatchRootView: View {
     @EnvironmentObject var model: WatchModel
 
@@ -12,7 +12,7 @@ struct WatchRootView: View {
         } else if let finished = model.finished {
             FinishedView(session: finished)
         } else {
-            StartView()
+            WristHome()
         }
     }
 }
